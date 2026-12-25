@@ -171,6 +171,7 @@ class _VideoScreenState extends State<VideoScreen> {
     final c = _controller;
     final isDemo = m.id == s.demo?.id;
     final lessonNo = s.lessons.indexOf(m) + 1;
+    final displayTitle = m.title.trim().isEmpty ? 'Lesson $lessonNo' : m.title;
     final totalMinutes = ((m.durationSeconds ?? 0) / 60).round();
     final done = m.completed || _completeSent;
     if (_fullscreen) {
@@ -193,6 +194,22 @@ class _VideoScreenState extends State<VideoScreen> {
                 ],
               ),
             ),
+            if (displayTitle.isNotEmpty || m.description.isNotEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                color: C.bg,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(displayTitle, style: kH2.copyWith(fontSize: 20, fontWeight: FontWeight.w800, color: C.text)),
+                    if (m.description.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(m.description, style: const TextStyle(fontSize: 13, height: 1.45, color: C.sub, fontWeight: FontWeight.w400)),
+                    ],
+                  ],
+                ),
+              ),
             Container(
               height: 210,
               width: double.infinity,
@@ -203,12 +220,9 @@ class _VideoScreenState extends State<VideoScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 children: [
-                  Text(m.title, style: kH2.copyWith(fontSize: 22, fontWeight: FontWeight.w800, color: C.ink)),
+                  Text(m.title, style: kH2.copyWith(fontSize: 22, fontWeight: FontWeight.w800, color: C.text)),
                   const SizedBox(height: 6),
-                  if (m.description.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(m.description, style: const TextStyle(fontSize: 14, height: 1.5, color: C.sub, fontWeight: FontWeight.w400)),
-                  ],
+                  if (m.description.isNotEmpty) Text(m.description, style: const TextStyle(fontSize: 14, height: 1.5, color: C.sub, fontWeight: FontWeight.w400)),
                   const SizedBox(height: 6),
                   SubText(totalMinutes > 0 ? '$totalMinutes minutes' : ''),
                   const SizedBox(height: 14),
@@ -259,15 +273,19 @@ class _VideoScreenState extends State<VideoScreen> {
             child: SizedBox(width: c.value.size.width, height: c.value.size.height, child: VideoPlayer(c)),
           ),
           if (!playing)
-            Container(
-              width: 62,
-              height: 62,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: .2),
-                border: Border.all(color: Colors.white, width: 2),
+            Center(
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: .2),
+                    border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 2)),
+                  ),
+                  child: const Center(child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 25)),
+                ),
               ),
-              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 30),
             ),
           Positioned(
             left: 14,
