@@ -19,6 +19,8 @@ import {
   updateModule,
   uploadCourseThumbnail,
   uploadModuleVideo,
+  uploadModuleThumbnail,
+  moduleThumbnailUrl,
   readVideoDuration,
   type Category,
   type Course,
@@ -619,9 +621,12 @@ function ModuleRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(m.title);
+  const [description, setDescription] = useState(m.description);
   const [progress, setProgress] = useState<number | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [previewThumbnail, setPreviewThumbnail] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const thumbRef = useRef<HTMLInputElement>(null);
 
   async function saveTitle() {
     if (!title.trim() || title.trim() === m.title) {
@@ -635,6 +640,17 @@ function ModuleRow({
     } catch (err) {
       onNotice({ kind: "error", text: errorMessage(err, "Could not rename the module.") });
     }
+  }
+
+  async function saveDescription() {
+    try { onChanged(await updateModule(m.id, { description })); onNotice({ kind: "ok", text: "Video details saved." }); }
+    catch (err) { onNotice({ kind: "error", text: errorMessage(err, "Could not save the description.") }); }
+  }
+
+  async function uploadThumbnail(file: File) {
+    try { onChanged(await uploadModuleThumbnail(m.id, file)); onNotice({ kind: "ok", text: "Video thumbnail uploaded." }); }
+    catch (err) { onNotice({ kind: "error", text: errorMessage(err, "Thumbnail upload failed.") }); }
+    finally { if (thumbRef.current) thumbRef.current.value = ""; }
   }
 
   async function toggle(flag: "isFreePreview" | "isNew") {
@@ -668,7 +684,15 @@ function ModuleRow({
 
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-4">
-      {previewing ? <VideoPreview moduleId={m.id} title={m.title} onClose={() => setPreviewing(false)} /> : null}
+      {previewing ? <VideoPreview key={`${m.id}-${m.updatedAt}`} moduleId={m.id} title={m.title} videoVersion={m.updatedAt} onClose={() => setPreviewing(false)} /> : null}
+      {previewThumbnail ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-5" role="dialog" aria-modal="true" aria-label={`Thumbnail preview: ${m.title}`} onClick={() => setPreviewThumbnail(false)}>
+          <div className="relative max-h-[85vh] max-w-4xl rounded-2xl bg-white p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <button type="button" onClick={() => setPreviewThumbnail(false)} className="absolute right-3 top-3 rounded-full bg-slate-900/80 px-3 py-1 text-sm font-medium text-white">Close</button>
+            <img src={moduleThumbnailUrl(m.id, m.updatedAt)} alt={`${m.title} thumbnail`} className="max-h-[80vh] max-w-full rounded-xl object-contain" />
+          </div>
+        </div>
+      ) : null}
       <div className="flex items-start gap-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
           {m.moduleNumber}
@@ -704,6 +728,10 @@ function ModuleRow({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-slate-100 pt-3 text-sm">
+        <div className="grid w-full gap-2 md:grid-cols-[1fr_auto]">
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe what students will learn in this video..." rows={2} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none" />
+          <button type="button" onClick={() => void saveDescription()} className="self-end rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50">Save description</button>
+        </div>
         <label className="flex items-center gap-2 text-slate-700">
           <input type="checkbox" checked={m.isFreePreview} onChange={() => toggle("isFreePreview")} />
           Free preview
@@ -727,6 +755,9 @@ function ModuleRow({
               if (file) void upload(file);
             }}
           />
+          <input ref={thumbRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" id={`thumbnail-${m.id}`} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadThumbnail(file); }} />
+          {m.hasThumbnail ? <button type="button" onClick={() => setPreviewThumbnail(true)} title="Preview thumbnail" aria-label="Preview thumbnail" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">◉</button> : null}
+          <label htmlFor={`thumbnail-${m.id}`} className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50">{m.hasThumbnail ? "Replace thumbnail" : "Add thumbnail"}</label>
           <label
             htmlFor={`video-${m.id}`}
             className={`cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50 ${

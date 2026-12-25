@@ -2,71 +2,116 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 
-/// Top bar used on every tab: "CD" badge, CREDIT DOST caption, screen title, bell and avatar.
-class CdHeader extends StatelessWidget implements PreferredSizeWidget {
-  const CdHeader({super.key, required this.title, this.onBell, this.onAvatar, this.trailing});
+const goldGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [C.gold, C.gold2],
+);
 
-  final String title;
-  final VoidCallback? onBell;
-  final VoidCallback? onAvatar;
-  final Widget? trailing;
+const kH1 = TextStyle(fontSize: 26, height: 1.2, fontWeight: FontWeight.w700);
+const kH2 = TextStyle(fontSize: 18, height: 1.3, fontWeight: FontWeight.w700);
 
-  @override
-  Size get preferredSize => const Size.fromHeight(56);
+/// "₹5,000" with Indian digit grouping (the prototype's inr()).
+String inr(int n) {
+  final s = n.toString();
+  if (s.length <= 3) return '₹$s';
+  var rest = s.substring(0, s.length - 3);
+  final groups = <String>[];
+  while (rest.length > 2) {
+    groups.insert(0, rest.substring(rest.length - 2));
+    rest = rest.substring(0, rest.length - 2);
+  }
+  if (rest.isNotEmpty) groups.insert(0, rest);
+  return '₹${groups.join(',')},${s.substring(s.length - 3)}';
+}
+
+/// White floating message, as the prototype's toast.
+void toast(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(message, style: const TextStyle(color: C.ink, fontWeight: FontWeight.w600)),
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 90),
+    ));
+}
+
+/// Opens a bottom sheet in the prototype's style (rounded top, dark panel, grab bar).
+Future<T?> showCdSheet<T>(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .92),
+        decoration: const BoxDecoration(
+          color: C.bg2,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: 10, bottom: 6),
+                    decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                builder(ctx),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+class GoldButton extends StatelessWidget {
+  const GoldButton({super.key, required this.label, this.onPressed, this.small = false, this.ghost = false, this.color});
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool small;
+  final bool ghost;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        boxShadow: [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 1))],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: 56,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryContainer,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: const [BoxShadow(color: Color(0x4D4F46E5), blurRadius: 4, offset: Offset(0, 1))],
-                  ),
-                  child: Text('CD', style: AppText.headlineSm.copyWith(color: Colors.white)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('CREDIT DOST', style: AppText.caption.copyWith(color: AppColors.outline)),
-                      Text(title, style: AppText.headlineSm, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ],
+    final accent = color ?? C.gold;
+    final radius = BorderRadius.circular(small ? 11 : 14);
+    return Opacity(
+      opacity: onPressed == null ? .4 : 1,
+      child: SizedBox(
+        width: small ? null : double.infinity,
+        height: small ? 40 : 50,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onPressed,
+            child: Ink(
+              decoration: BoxDecoration(
+                gradient: ghost ? null : goldGradient,
+                border: ghost ? Border.all(color: accent) : null,
+                borderRadius: radius,
+              ),
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: small ? 16 : 20),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: small ? 13 : 15,
+                      fontWeight: FontWeight.w700,
+                      color: ghost ? accent : C.ink,
+                    ),
                   ),
                 ),
-                if (trailing != null) trailing!,
-                IconButton(
-                  onPressed: onBell,
-                  icon: const Icon(Icons.notifications_outlined, size: 22, color: AppColors.onSurfaceVariant),
-                ),
-                const SizedBox(width: 4),
-                InkWell(
-                  onTap: onAvatar,
-                  customBorder: const CircleBorder(),
-                  child: const CircleAvatar(
-                    radius: 16,
-                    backgroundColor: AppColors.primary,
-                    child: Icon(Icons.person, size: 18, color: Colors.white),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -75,431 +120,236 @@ class CdHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Simple back-arrow top bar for pushed screens (Lesson Video Player, Settings in the designs).
-class CdBackHeader extends StatelessWidget implements PreferredSizeWidget {
-  const CdBackHeader({super.key, required this.title});
+class BackLink extends StatelessWidget {
+  const BackLink(this.label, {super.key, required this.onTap});
 
-  final String title;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(56);
+  final String label;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-        color: AppColors.surface,
-        child: SafeArea(
-          bottom: false,
-          child: SizedBox(
-            height: 56,
-            child: Row(
-              children: [
-                const SizedBox(width: 4),
-                IconButton(
-                  icon: const Icon(Icons.arrow_back, color: AppColors.onSurface),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(title, style: AppText.headlineSm.copyWith(fontSize: 18),
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-              ],
-            ),
-          ),
+  Widget build(BuildContext context) => TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: C.gold,
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(0, 44),
+          alignment: Alignment.centerLeft,
         ),
+        child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
       );
 }
 
-/// White rounded-2xl card with micro elevation (rounded-2xl bg-surface-container-lowest shadow-sm).
-class AppCard extends StatelessWidget {
-  const AppCard({
+class Pill extends StatelessWidget {
+  const Pill(this.text, this.color, {super.key});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: BoxDecoration(color: color.withValues(alpha: .15), borderRadius: BorderRadius.circular(20)),
+        child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+      );
+}
+
+class Eyebrow extends StatelessWidget {
+  const Eyebrow(this.text, {super.key, this.color = C.mut});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text.toUpperCase(),
+        style: TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w600, color: color),
+      );
+}
+
+class SubText extends StatelessWidget {
+  const SubText(this.text, {super.key, this.size = 14, this.align, this.color});
+
+  final String text;
+  final double size;
+  final TextAlign? align;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        textAlign: align,
+        style: TextStyle(color: color ?? C.sub, fontSize: size, height: 1.5),
+      );
+}
+
+/// Dark card with a line border (the prototype's .card).
+class Panel extends StatelessWidget {
+  const Panel({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.color = AppColors.surfaceLowest,
-    this.radius = 16,
-    this.onTap,
-    this.shadow = AppShadows.sm,
     this.border,
+    this.gradient,
+    this.color = C.card,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
+  final Color? border;
+  final Gradient? gradient;
   final Color color;
-  final double radius;
-  final VoidCallback? onTap;
-  final List<BoxShadow> shadow;
-  final BoxBorder? border;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = BorderRadius.circular(radius);
-    return Container(
-      decoration: BoxDecoration(color: color, borderRadius: r, boxShadow: shadow, border: border),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: r,
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
-        ),
-      ),
-    );
-  }
-}
-
-/// Rounded-full status pill (badges like "CONTINUE WATCHING", "In Progress", "85% Complete").
-class Pill extends StatelessWidget {
-  const Pill({
-    super.key,
-    required this.label,
-    required this.background,
-    required this.foreground,
-    this.icon,
-    this.dot,
-    this.style,
-  });
-
-  final String label;
-  final Color background;
-  final Color foreground;
-  final IconData? icon;
-  final Color? dot;
-  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
+        padding: padding,
+        decoration: BoxDecoration(
+          color: gradient == null ? color : null,
+          gradient: gradient,
+          border: Border.all(color: border ?? C.line),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: child,
+      );
+}
+
+/// Header block at the top of each tab. Right padding leaves room for the avatar and bell.
+class TopHead extends StatelessWidget {
+  const TopHead({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(20, 18, 124, 14),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0D2040), C.bg],
+          ),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: children),
+      );
+}
+
+class SectionHead extends StatelessWidget {
+  const SectionHead(this.title, {super.key, this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            if (dot != null) ...[
-              Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-              const SizedBox(width: 6),
-            ],
-            if (icon != null) ...[
-              Icon(icon, size: 13, color: foreground),
-              const SizedBox(width: 4),
-            ],
-            Flexible(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: (style ?? AppText.labelSm).copyWith(color: foreground)),
-            ),
+            Expanded(child: Text(title, style: kH2)),
+            if (trailing != null) trailing!,
           ],
         ),
       );
 }
 
-/// Square tinted icon tile (w-9 h-9 rounded-lg bg-primary-fixed text-primary).
-class IconBox extends StatelessWidget {
-  const IconBox({
-    super.key,
-    required this.icon,
-    this.size = 36,
-    this.iconSize = 20,
-    this.radius = 8,
-    this.background = AppColors.primaryFixed,
-    this.foreground = AppColors.primary,
-  });
-
-  final IconData icon;
-  final double size;
-  final double iconSize;
-  final double radius;
-  final Color background;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(radius)),
-        child: Icon(icon, size: iconSize, color: foreground),
-      );
-}
-
-/// Section heading with optional uppercase caption and a right-side link.
-class SectionTitle extends StatelessWidget {
-  const SectionTitle({super.key, required this.title, this.caption, this.action, this.onAction});
-
-  final String title;
-  final String? caption;
-  final String? action;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: AppText.headlineSm),
-                if (caption != null)
-                  Text(caption!.toUpperCase(), style: AppText.caption.copyWith(color: AppColors.outline)),
-              ],
-            ),
-          ),
-          if (action != null)
-            InkWell(
-              onTap: onAction,
-              borderRadius: BorderRadius.circular(6),
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Text(action!, style: AppText.labelSm.copyWith(color: AppColors.primary)),
-              ),
-            ),
-        ],
-      );
-}
-
-/// Rounded progress track (h-1.5 rounded-full bg-surface-container).
-class ProgressTrack extends StatelessWidget {
-  const ProgressTrack({
-    super.key,
-    required this.value,
-    this.height = 6,
-    this.track = AppColors.surfaceContainer,
-    this.fill = AppColors.primaryContainer,
-  });
+class ProgressLine extends StatelessWidget {
+  const ProgressLine({super.key, required this.value, this.track = C.line, this.height = 6});
 
   final double value;
-  final double height;
   final Color track;
-  final Color fill;
+  final double height;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(999),
-        child: LinearProgressIndicator(
-          value: value.clamp(0, 1).toDouble(),
-          minHeight: height,
-          backgroundColor: track,
-          color: fill,
+        borderRadius: BorderRadius.circular(3),
+        child: Container(
+          height: height,
+          color: track,
+          alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(
+            widthFactor: value.clamp(0.0, 1.0),
+            child: Container(
+              height: height,
+              decoration: const BoxDecoration(gradient: LinearGradient(colors: [C.gold, C.gold2])),
+            ),
+          ),
         ),
       );
 }
 
-/// Green round check followed by text (plan "What's inside" list).
-class CheckBullet extends StatelessWidget {
-  const CheckBullet(this.text, {super.key});
+class FilterChipBtn extends StatelessWidget {
+  const FilterChipBtn({super.key, required this.label, this.selected = false, this.onTap});
 
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: selected ? C.gold : C.card,
+        shape: StadiumBorder(side: BorderSide(color: selected ? C.gold : C.line)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          // No alignment on this container: it would stretch the chip to the full width of its parent.
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 18 / 12.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? C.ink : C.sub,
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// "✓ text" or "1 text" line used in the payment and checkout lists.
+class CheckLine extends StatelessWidget {
+  const CheckLine(this.mark, this.text, {super.key, this.markColor = C.ok, this.bottom = 10});
+
+  final String mark;
   final String text;
+  final Color markColor;
+  final double bottom;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: EdgeInsets.only(bottom: bottom),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 20,
-              height: 20,
-              margin: const EdgeInsets.only(top: 1),
-              decoration: const BoxDecoration(color: AppColors.secondaryContainer, shape: BoxShape.circle),
-              child: const Icon(Icons.check, size: 14, color: AppColors.onSecondaryContainer),
+            SizedBox(
+              width: 16,
+              child: Text(mark, style: TextStyle(color: markColor, fontWeight: FontWeight.w700)),
             ),
             const SizedBox(width: 10),
-            Expanded(child: Text(text, style: AppText.bodySm.copyWith(color: AppColors.onSurface))),
+            Expanded(child: SubText(text)),
           ],
         ),
       );
 }
 
-/// Collapsible FAQ row in a white card.
-class FaqTile extends StatelessWidget {
-  const FaqTile({super.key, required this.question, required this.answer});
+/// Numbered circle used for lesson rows, certificate steps and case fixes.
+class Dot extends StatelessWidget {
+  const Dot(this.child, {super.key, this.bg = C.chipBg, this.fg = C.mut});
 
-  final String question;
-  final String answer;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.surfaceLowest,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: AppShadows.sm,
-          ),
-          child: Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              shape: const RoundedRectangleBorder(),
-              collapsedShape: const RoundedRectangleBorder(),
-              tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-              childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-              iconColor: AppColors.onSurfaceVariant,
-              collapsedIconColor: AppColors.onSurfaceVariant,
-              title: Text(question, style: AppText.bodyMd.copyWith(fontWeight: FontWeight.w500)),
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(answer, style: AppText.bodySm.copyWith(color: AppColors.onSurfaceVariant)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-}
-
-/// Primary CTA (bg-primary-container rounded-lg, white label, optional trailing icon).
-class PrimaryButton extends StatelessWidget {
-  const PrimaryButton({super.key, required this.label, this.onPressed, this.icon, this.leading, this.busy = false});
-
-  final String label;
-  final VoidCallback? onPressed;
-  final IconData? icon;
-  final IconData? leading;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) => FilledButton(
-        onPressed: busy ? null : onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primaryContainer,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.primaryContainer.withValues(alpha: 0.5),
-          disabledForegroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(48),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: AppText.headlineSm.copyWith(fontWeight: FontWeight.w500),
-        ),
-        child: busy
-            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (leading != null) ...[Icon(leading, size: 20), const SizedBox(width: 8)],
-                  Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-                  if (icon != null) ...[const SizedBox(width: 8), Icon(icon, size: 20)],
-                ],
-              ),
-      );
-}
-
-/// Bottom navigation from the Stitch screens: 5 icons with captions, active in primary-container.
-class CdBottomNav extends StatelessWidget {
-  const CdBottomNav({super.key, required this.index, required this.onSelect});
-
-  final int index;
-  final ValueChanged<int> onSelect;
-
-  static const _items = [
-    (Icons.school_outlined, Icons.school, 'Classes'),
-    (Icons.explore_outlined, Icons.explore, 'Plans'),
-    (Icons.campaign_outlined, Icons.campaign, 'Updates'),
-    (Icons.support_agent_outlined, Icons.support_agent, 'Support'),
-    (Icons.account_circle_outlined, Icons.account_circle, 'Profile'),
-  ];
+  final Widget child;
+  final Color bg;
+  final Color fg;
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          boxShadow: [BoxShadow(color: Color(0x0D000000), blurRadius: 12, offset: Offset(0, -1))],
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 64,
-            child: Row(
-              children: [
-                for (var i = 0; i < _items.length; i++)
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => onSelect(i),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            i == index ? _items[i].$2 : _items[i].$1,
-                            size: 22,
-                            color: i == index ? AppColors.primaryContainer : AppColors.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _items[i].$3,
-                            style: AppText.caption.copyWith(
-                              letterSpacing: 0.2,
-                              color: i == index ? AppColors.primaryContainer : AppColors.onSurfaceVariant,
-                              fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        width: 28,
+        height: 28,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+        child: DefaultTextStyle(
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+          child: child,
         ),
       );
-}
-
-class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, required this.body});
-
-  final IconData icon;
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 28),
-        child: Column(
-          children: [
-            IconBox(icon: icon, size: 48, iconSize: 26, radius: 14),
-            const SizedBox(height: 12),
-            Text(title, style: AppText.headlineSm),
-            const SizedBox(height: 4),
-            Text(body, textAlign: TextAlign.center, style: AppText.bodySm.copyWith(color: AppColors.onSurfaceVariant)),
-          ],
-        ),
-      );
-}
-
-/// Scrollable so pull-to-refresh still works when a load fails.
-class ErrorState extends StatelessWidget {
-  const ErrorState({super.key, required this.message, required this.onRetry});
-
-  final String message;
-  final Future<void> Function() onRetry;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(24),
-        children: [
-          const SizedBox(height: 40),
-          const Center(
-            child: IconBox(
-              icon: Icons.cloud_off_outlined,
-              size: 48,
-              iconSize: 26,
-              radius: 14,
-              background: AppColors.errorContainer,
-              foreground: AppColors.error,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(message, textAlign: TextAlign.center, style: AppText.bodyMd.copyWith(color: AppColors.onSurfaceVariant)),
-          const SizedBox(height: 16),
-          Center(
-            child: OutlinedButton(onPressed: () => onRetry(), child: const Text('Try again')),
-          ),
-        ],
-      );
-}
-
-/// "mm:ss" for a number of seconds.
-String clock(int seconds) {
-  final m = seconds ~/ 60;
-  final s = seconds % 60;
-  return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
 }

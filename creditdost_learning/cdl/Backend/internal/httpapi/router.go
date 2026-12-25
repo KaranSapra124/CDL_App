@@ -4,6 +4,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -11,6 +12,7 @@ import (
 	"github.com/go-chi/cors"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"creditdost/backend/internal/casestudies"
 	"creditdost/backend/internal/config"
 	"creditdost/backend/internal/courses"
 	"creditdost/backend/internal/payments"
@@ -28,6 +30,8 @@ type Server struct {
 	Payments *payments.Store
 	Support  *support.Store
 	Portal   *portal.Store
+
+	CaseStudies *casestudies.Store
 }
 
 // Router builds the full route tree for the API.
@@ -36,7 +40,7 @@ func (s *Server) Router() http.Handler {
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
-	r.Use(middleware.Timeout(30 * time.Second))
+	r.Use(timeoutExceptModuleVideoUploads(30 * time.Second))
 
 	// Lets the admin and student web apps call the API directly (development).
 	// Credentials are allowed so the session cookies are sent. Only the configured origins are accepted.
@@ -61,6 +65,7 @@ func (s *Server) Router() http.Handler {
 	r.Route("/api/student", func(r chi.Router) {
 		r.Post("/auth/register", s.studentRegister)
 		r.Post("/auth/login", s.studentLogin)
+		r.Post("/auth/mobile-login", s.studentMobileLogin) // mock OTP only; 404 unless MOCK_OTP=true
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireStudent)
 			r.Post("/auth/logout", s.studentLogout)
@@ -78,10 +83,13 @@ func (s *Server) Router() http.Handler {
 			r.Post("/tickets/{id}/messages", s.studentReplyToTicket)
 			r.Get("/tickets/{id}/messages/{messageId}/attachment", s.studentTicketAttachment)
 			r.Get("/courses", s.studentCatalogue)
+			r.Get("/case-studies", s.studentCaseStudies)
 			r.Get("/courses/{id}", s.studentCourse)
+			r.Post("/courses/{id}/mock-enroll", s.studentMockEnroll) // only when MOCK_CHECKOUT=true
 			r.Put("/modules/{id}/progress", s.studentProgress)
 			r.Post("/modules/{id}/progress", s.studentProgress)
 			r.Get("/modules/{id}/hls/*", s.studentStream)
+			r.Get("/modules/{id}/thumbnail", s.studentThumbnail)
 		})
 	})
 
@@ -112,6 +120,8 @@ func (s *Server) Router() http.Handler {
 			r.Patch("/modules/{id}", s.updateModule)
 			r.Delete("/modules/{id}", s.deleteModule)
 			r.Post("/modules/{id}/video", s.uploadModuleVideo)
+			r.Post("/modules/{id}/thumbnail", s.uploadModuleThumbnail)
+			r.Get("/modules/{id}/thumbnail", s.serveModuleThumbnail)
 			r.Get("/modules/{id}/hls/*", s.serveHLS)
 
 			r.Get("/students", s.listStudents)
@@ -139,12 +149,38 @@ func (s *Server) Router() http.Handler {
 			r.Get("/notifications", s.listNotifications)
 			r.Post("/notifications", s.sendNotification)
 
+			r.Get("/case-studies", s.adminListCaseStudies)
+			r.Post("/case-studies", s.adminCreateCaseStudy)
+			r.Put("/case-studies/{id}", s.adminUpdateCaseStudy)
+			r.Delete("/case-studies/{id}", s.adminDeleteCaseStudy)
+
 			r.Get("/certificates", s.listCertificates)
 			r.Get("/certificates/{code}/pdf", s.certificatePDF)
 		})
 	})
 
 	return r
+}
+
+func timeoutExceptModuleVideoUploads(timeout time.Duration) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		timed := middleware.Timeout(timeout)(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+			isVideoUpload := r.Method == http.MethodPost &&
+				len(parts) == 5 &&
+				parts[0] == "api" &&
+				parts[1] == "admin" &&
+				parts[2] == "modules" &&
+				parts[3] != "" &&
+				parts[4] == "video"
+			if isVideoUpload {
+				next.ServeHTTP(w, r)
+				return
+			}
+			timed.ServeHTTP(w, r)
+		})
+	}
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {

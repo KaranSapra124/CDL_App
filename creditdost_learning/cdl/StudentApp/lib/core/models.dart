@@ -110,6 +110,7 @@ class ModuleItem {
     required this.moduleNumber,
     required this.title,
     required this.description,
+    required this.hasThumbnail,
     required this.durationSeconds,
     required this.isFreePreview,
     required this.isNew,
@@ -123,6 +124,7 @@ class ModuleItem {
   final int moduleNumber;
   final String title;
   final String description;
+  final bool hasThumbnail;
   final int? durationSeconds;
   final bool isFreePreview;
   final bool isNew;
@@ -145,6 +147,7 @@ class ModuleItem {
         moduleNumber: _int(j['moduleNumber']),
         title: j['title'] as String? ?? '',
         description: j['description'] as String? ?? '',
+        hasThumbnail: j['hasThumbnail'] as bool? ?? false,
         durationSeconds: j['durationSeconds'] == null ? null : _int(j['durationSeconds']),
         isFreePreview: j['isFreePreview'] as bool? ?? false,
         isNew: j['isNew'] as bool? ?? false,
@@ -169,4 +172,76 @@ class CourseDetail {
             .map((m) => ModuleItem.fromJson(m as Map<String, dynamic>))
             .toList(),
       );
+}
+
+/// One account line in a case study's credit report extract. Flag marks the rows showing the issue.
+class CaseRow {
+  const CaseRow({required this.account, required this.status, required this.flag});
+
+  final String account;
+  final String status;
+  final bool flag;
+
+  factory CaseRow.fromJson(Map<String, dynamic> j) => CaseRow(
+        account: j['account'] as String? ?? '',
+        status: j['status'] as String? ?? '',
+        flag: j['flag'] as bool? ?? false,
+      );
+}
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// A case study the admin uploaded. Field names match what the case-study screens show.
+class CaseStudy {
+  const CaseStudy({
+    required this.code,
+    required this.issue,
+    required this.title,
+    required this.bureau,
+    required this.before,
+    required this.after,
+    required this.date,
+    required this.found,
+    required this.result,
+    required this.rows,
+    required this.steps,
+  });
+
+  final String code;
+  final String issue;
+  final String title;
+  final String bureau;
+  final int before;
+  final int after;
+
+  /// Report date as "12 Nov".
+  final String date;
+  final String found;
+  final String result;
+  final List<CaseRow> rows;
+  final List<String> steps;
+
+  /// The case code, for example CS-01.
+  String get id => code;
+
+  factory CaseStudy.fromJson(Map<String, dynamic> j) {
+    final iso = j['reportDate'] as String? ?? '';
+    final parts = iso.split('-');
+    final date = parts.length == 3 && int.tryParse(parts[1]) != null
+        ? '${parts[2]} ${_months[int.parse(parts[1]) - 1]}'
+        : iso;
+    return CaseStudy(
+      code: j['code'] as String? ?? '',
+      issue: j['issue'] as String? ?? '',
+      title: j['title'] as String? ?? '',
+      bureau: j['bureau'] as String? ?? '',
+      before: _int(j['scoreBefore']),
+      after: _int(j['scoreAfter']),
+      date: date,
+      found: j['found'] as String? ?? '',
+      result: j['result'] as String? ?? '',
+      rows: [for (final r in (j['rows'] as List? ?? const [])) CaseRow.fromJson(Map<String, dynamic>.from(r as Map))],
+      steps: [for (final s in (j['steps'] as List? ?? const [])) s.toString()],
+    );
+  }
 }

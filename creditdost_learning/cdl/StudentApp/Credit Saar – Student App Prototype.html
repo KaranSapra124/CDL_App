@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit Saar – Student App Prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0B1628;--bg2:#0d1e36;--card:#122035;--line:#1e3450;--gold:#D4AF37;--gold2:#F0D060;--text:#e2ecf9;--sub:#9db2cc;--mut:#7f97b5;--ok:#4ade80;--bad:#f87171;--blue:#60a5fa;--vio:#a78bfa}
+html,body{height:100%}
+body{background:#05090f;font-family:'DM Sans',sans-serif;color:var(--text);display:flex;align-items:center;justify-content:center;min-height:100vh}
+button,input,select,textarea{font-family:inherit;color:inherit}
+button{cursor:pointer}
+.phone{width:390px;height:min(844px,100vh);background:var(--bg);border-radius:36px;overflow:hidden;position:relative;border:8px solid #1a2a45;box-shadow:0 40px 90px rgba(0,0,0,.6)}
+@media(max-width:480px){body{display:block}.phone{width:100%;height:100vh;border:none;border-radius:0}}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--bg)}
+.screen.on{display:flex}
+.scroll{flex:1;overflow-y:auto;min-height:0;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.pad{padding:0 20px}
+h1{font-size:26px;line-height:1.2;font-weight:700}
+h2{font-size:18px;font-weight:700}
+.sub{color:var(--sub);font-size:14px;line-height:1.55}
+.eyebrow{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut);font-weight:600}
+.gold{color:var(--gold)}
+.btn{display:block;width:100%;min-height:50px;border:none;border-radius:14px;font-weight:700;font-size:15px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#0B1628}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+.btn.sm{min-height:40px;font-size:13px;border-radius:11px;padding:0 16px;width:auto;display:inline-block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px}
+.p-ok{background:rgba(74,222,128,.14);color:var(--ok)}.p-gold{background:rgba(212,175,55,.15);color:var(--gold)}.p-blue{background:rgba(96,165,250,.15);color:var(--blue)}.p-bad{background:rgba(248,113,113,.15);color:var(--bad)}.p-vio{background:rgba(167,139,250,.15);color:var(--vio)}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-bottom:6px}
+.inp{width:100%;min-height:50px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font-size:15px;outline:none}
+.inp:focus{border-color:var(--gold)}
+.inp[readonly]{opacity:.75}
+.err{color:var(--bad);font-size:12px;margin-top:5px;min-height:0}
+select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239db2cc' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+select.inp option{background:#122035}
+.back{background:none;border:none;color:var(--gold);font-size:14px;font-weight:600;min-height:44px;padding:0;text-align:left}
+
+/* welcome */
+.hero{flex:1;display:flex;flex-direction:column;justify-content:center;padding:30px 26px;background:radial-gradient(circle at 80% 0,rgba(212,175,55,.16),transparent 55%)}
+.logo{width:68px;height:68px;border-radius:20px;background:linear-gradient(135deg,var(--gold),var(--gold2));display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:800;color:#0B1628;margin-bottom:22px}
+.steps-mini{display:flex;gap:6px;margin:0 0 22px}
+.steps-mini i{flex:1;height:4px;border-radius:2px;background:var(--line)}.steps-mini i.on{background:var(--gold)}
+.otp{letter-spacing:10px;font-size:22px;text-align:center;font-weight:700}
+
+/* app shell */
+#app{display:none;flex-direction:column}
+#app.on{display:flex}
+.tab{display:none;flex:1;min-height:0;flex-direction:column}
+.tab.on{display:flex}
+.nav{display:flex;background:var(--bg2);border-top:1px solid var(--line);padding:6px 2px 10px;flex-shrink:0}
+.nav button{flex:1;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;font-size:10.5px;font-weight:600;color:var(--mut)}
+.nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav button.on{color:var(--gold)}
+.tophead{padding:18px 20px 14px;background:linear-gradient(160deg,#0d2040,var(--bg));flex-shrink:0}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px}
+.prog b{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:3px;transition:width .4s}
+.sec{display:flex;align-items:center;justify-content:space-between;margin:22px 20px 10px}
+.sec a{color:var(--gold);font-size:13px;font-weight:600;background:none;border:none;min-height:36px}
+
+/* demo card */
+.demo{margin:0 20px;border-radius:20px;overflow:hidden;border:1px solid rgba(212,175,55,.35);background:var(--card)}
+.thumb{height:168px;position:relative;background:linear-gradient(135deg,#0d2a4d,#1b4170);display:flex;align-items:center;justify-content:center;border:none;width:100%}
+.thumb .play{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center}
+.thumb .tag{position:absolute;top:12px;left:12px}
+.thumb .dur{position:absolute;bottom:10px;right:12px;font-size:12px;background:rgba(0,0,0,.5);padding:2px 8px;border-radius:6px}
+.demo .body{padding:14px 16px 16px}
+
+/* lesson rows */
+.row{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid #111e30;width:100%;background:none;border-left:none;border-right:none;border-top:none;text-align:left;min-height:64px}
+.row .n{width:38px;height:38px;border-radius:11px;background:#1a2e4a;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--sub);flex-shrink:0}
+.row .n svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-size:14px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t span{font-size:12px;color:var(--mut)}
+.row.done .n{background:rgba(74,222,128,.15);color:var(--ok)}
+
+/* unlock bar */
+.unlock{margin:0 12px 8px;background:linear-gradient(135deg,#2a2208,#1a2e0a);border:1px solid rgba(212,175,55,.5);border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.unlock .tx{flex:1;min-width:0}.unlock b{font-size:13px;display:block}.unlock span{font-size:11.5px;color:var(--sub)}
+.unlock .btn{min-height:42px}
+
+/* case cards */
+.hscroll{display:flex;gap:12px;overflow-x:auto;padding:0 20px 4px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.cs{flex:0 0 220px;scroll-snap-align:start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+.cs b{display:block;font-size:14px;margin:8px 0 4px;line-height:1.3}
+.cs .sc{font-size:12px;color:var(--sub)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 20px 12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{white-space:nowrap;min-height:36px;padding:0 14px;border-radius:20px;background:var(--card);border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--sub)}
+.chip.on{background:var(--gold);color:#0B1628;border-color:var(--gold)}
+.list{padding:0 20px 20px;display:flex;flex-direction:column;gap:10px}
+.score{display:flex;align-items:center;gap:6px;font-weight:700}
+.score .a{color:var(--bad)}.score .b{color:var(--ok)}
+
+/* overlays */
+.ov{position:absolute;inset:0;background:rgba(0,0,0,.72);display:none;align-items:flex-end;z-index:50}
+.ov.on{display:flex}
+.sheet{background:var(--bg2);width:100%;max-height:92%;border-radius:26px 26px 0 0;border-top:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.sheet .grab{width:40px;height:4px;background:var(--line);border-radius:2px;margin:10px auto 6px;flex-shrink:0}
+.sheet .in{overflow-y:auto;padding:8px 20px 24px;min-height:0}
+.full{position:absolute;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:60}
+.full.on{display:flex}
+.fhead{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);flex-shrink:0}
+.player{height:210px;background:linear-gradient(135deg,#071a33,#1b4170);position:relative;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.player .big{width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid #fff;display:flex;align-items:center;justify-content:center}
+.player .bar{position:absolute;left:14px;right:14px;bottom:12px}
+#app .tophead{padding-right:124px}
+.avatar{position:absolute;top:10px;right:66px;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#0B1628;font-weight:700;font-size:15px;border:none;z-index:20;display:flex;align-items:center;justify-content:center}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv span:first-child{color:var(--sub)}
+.bell{position:absolute;top:10px;right:14px;width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;z-index:20}
+.bell svg{width:22px;height:22px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bell .bd{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid var(--bg)}
+.nt{display:flex;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.nt i{width:8px;height:8px;border-radius:50%;background:var(--gold);flex-shrink:0;margin-top:6px}
+.nt.read i{background:var(--line)}
+.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#0B1628;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;z-index:90;display:none;max-width:86%;text-align:center}
+.toast.on{display:block}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl td,.tbl th{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
+.tbl tr.flag td{background:rgba(248,113,113,.08)}
+.faq{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
+.faq button{width:100%;background:none;border:none;text-align:left;padding:14px;font-size:14px;font-weight:600;min-height:48px;display:flex;justify-content:space-between;gap:10px}
+.faq p{padding:0 14px 14px;font-size:13px;color:var(--sub);line-height:1.6;display:none}
+.faq.on p{display:block}
+.step{display:flex;gap:12px;padding:12px 0;align-items:flex-start}
+.dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;background:#1a2e4a;color:var(--mut)}
+.dot.ok{background:rgba(74,222,128,.18);color:var(--ok)}.dot.now{background:rgba(212,175,55,.2);color:var(--gold)}
+.check{display:flex;gap:10px;font-size:14px;color:var(--sub);margin-bottom:10px}
+.check i{color:var(--ok);font-style:normal;font-weight:700}
+.opt{display:flex;gap:10px;margin-top:12px}
+.opt div{flex:1;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 4px;font-size:12px;font-weight:600;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+
+<!-- 1. WELCOME -->
+<section class="screen on" id="s-welcome">
+  <div class="hero">
+    <div class="logo">C</div>
+    <p class="eyebrow gold" style="margin-bottom:10px">Credit Saar</p>
+    <h1>Become a Credit Repair Consultant</h1>
+    <p class="sub" style="margin:12px 0 30px">Learn in your own language. Watch the free demo, practise on real case studies and get certified.</p>
+    <button class="btn" onclick="go('s-login')">Get started</button>
+    <p class="sub" style="text-align:center;margin-top:14px;font-size:12.5px">Available in Hindi, English, Tamil, Telugu, Kannada, Malayalam, Marathi, Bengali and Gujarati</p>
+  </div>
+</section>
+
+<!-- 2. LOGIN -->
+<section class="screen" id="s-login">
+  <div class="scroll pad" style="padding-top:12px">
+    <button class="back" onclick="go('s-welcome')">← Back</button>
+    <div class="steps-mini" style="margin-top:8px"><i class="on"></i><i></i></div>
+    <p class="eyebrow">Step 1 of 2</p>
+    <h1 style="margin:6px 0 8px">Login with your mobile number</h1>
+    <p class="sub" style="margin-bottom:24px">We will send a 6-digit OTP to verify your number.</p>
+    <div id="login-1">
+      <div class="field"><label for="ph">Mobile number</label>
+        <div style="display:flex;gap:8px"><div class="inp" style="width:72px;display:flex;align-items:center;justify-content:center;font-weight:700">+91</div>
+        <input class="inp" id="ph" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number" oninput="this.value=this.value.replace(/\D/g,'');$('#send').disabled=this.value.length!==10"></div></div>
+      <button class="btn" id="send" disabled onclick="sendOtp()">Send OTP</button>
+    </div>
+    <div id="login-2" style="display:none">
+      <div class="field"><label for="otp">Enter OTP sent to <span id="ph-show"></span></label>
+        <input class="inp otp" id="otp" type="text" inputmode="numeric" maxlength="6" placeholder="······" oninput="this.value=this.value.replace(/\D/g,'');$('#verify').disabled=this.value.length!==6"></div>
+      <p class="sub" style="font-size:12.5px;margin-bottom:16px"><span id="resend">Resend OTP in 30s</span> · Prototype: any 6 digits work</p>
+      <button class="btn" id="verify" disabled onclick="verifyOtp()">Verify and continue</button>
+      <button class="back" style="margin-top:8px" onclick="$('#login-1').style.display='';$('#login-2').style.display='none'">Change number</button>
+    </div>
+    <p class="sub" style="font-size:11.5px;margin-top:26px">By continuing you agree to the Terms of Service and Privacy Policy.</p>
+  </div>
+</section>
+
+<!-- 3. PROFILE -->
+<section class="screen" id="s-profile">
+  <div class="scroll pad" style="padding-top:18px">
+    <div class="steps-mini"><i class="on"></i><i class="on"></i></div>
+    <p class="eyebrow">Step 2 of 2</p>
+    <h1 style="margin:6px 0 8px">Complete your profile</h1>
+    <p class="sub" style="margin-bottom:22px">This is used on your certificate and to show videos in your language.</p>
+    <div class="field"><label for="pn">Full name (as on certificate)</label><input class="inp" id="pn" autocomplete="name" placeholder="e.g. Priya Sharma"><div class="err" id="e-pn"></div></div>
+    <div class="field"><label for="pe">Email ID</label><input class="inp" id="pe" type="email" autocomplete="email" placeholder="you@example.com"><div class="err" id="e-pe"></div></div>
+    <div class="field"><label for="pm">Mobile number</label><input class="inp" id="pm" readonly><div class="sub" style="font-size:11.5px;margin-top:4px">Verified at login</div></div>
+    <div class="field"><label for="ps">State</label><select class="inp" id="ps"></select><div class="err" id="e-ps"></div></div>
+    <div class="field"><label for="pl">Preferred language</label><select class="inp" id="pl"></select><div class="err" id="e-pl"></div></div>
+    <button class="btn" onclick="saveProfile()" style="margin-bottom:24px">Save and continue</button>
+  </div>
+</section>
+
+<!-- APP -->
+<section class="screen" id="app">
+
+  <!-- CLASS (home) -->
+  <div class="tab on" id="t-class">
+    <div class="scroll" id="class-scroll">
+      <div class="tophead">
+        <p class="sub" style="font-size:12.5px">Welcome</p>
+        <h2 id="hi" style="margin-bottom:12px"></h2>
+        <div style="display:flex;justify-content:space-between;font-size:12px"><span class="sub" style="font-size:12px">Your progress</span><b class="gold" id="prog-txt"></b></div>
+        <div class="prog"><b id="prog-bar"></b></div>
+        <button class="chip" id="lang-btn" onclick="openLang()" style="margin-top:12px"></button>
+      </div>
+      <div class="sec" style="margin-top:6px"><h2>Start here · Free demo</h2><span class="pill p-ok">FREE</span></div>
+      <div class="demo">
+        <button class="thumb" onclick="openVideo(0)" aria-label="Play free demo video">
+          <span class="pill p-ok tag">FREE DEMO</span>
+          <span class="play"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span>
+          <span class="dur">45 min</span>
+        </button>
+        <div class="body"><b style="font-size:15px">Introduction to Credit Score</b>
+          <p class="sub" style="font-size:13px;margin-top:4px">Free to watch. After you start it, you have 60 minutes to join at ₹5,000 + GST (₹6,000 later).</p></div>
+      </div>
+
+      <div class="sec"><h2>Full course videos</h2><span class="pill p-gold" id="lock-pill">17 locked</span></div>
+      <div id="lessons"></div>
+
+      <div class="sec"><h2>Case studies</h2><button onclick="setTab('cases')" style="background:none;border:none;color:var(--gold);font-weight:600;font-size:13px;min-height:36px">See all</button></div>
+      <p class="sub" style="font-size:13px;margin:-4px 20px 12px">Real credit reports uploaded by our team, covering every type of issue.</p>
+      <div class="hscroll" id="cs-strip" style="margin-bottom:20px"></div>
+    </div>
+    <div class="unlock" id="unlock-bar">
+      <div class="tx"><b>Unlock all 17 videos</b><span id="ub-sub"></span></div>
+      <button class="btn sm" onclick="setTab('pay')">Pay now</button>
+    </div>
+  </div>
+
+  <!-- PAYMENT -->
+  <div class="tab" id="t-pay"><div class="scroll" id="pay-body"></div></div>
+
+  <!-- CASES -->
+  <div class="tab" id="t-cases">
+    <div class="tophead"><p class="eyebrow">Practice library</p><h2>Case studies</h2>
+      <p class="sub" style="font-size:13px;margin-top:4px">Credit reports uploaded by admin. Study each issue and how it was resolved.</p></div>
+    <div style="padding-top:12px;flex-shrink:0"><div class="chips" id="chips"></div></div>
+    <div class="scroll"><div class="list" id="cs-list"></div></div>
+  </div>
+
+  <!-- CERTIFICATE -->
+  <div class="tab" id="t-cert"><div class="scroll" id="cert-body"></div></div>
+
+  <!-- SUPPORT -->
+  <div class="tab" id="t-support">
+    <div class="scroll">
+      <div class="tophead"><p class="eyebrow">Help centre</p><h2>Support</h2></div>
+      <div class="pad" style="padding-top:14px">
+        <div class="opt" style="margin-top:0">
+          <div>Live chat<br><span class="pill p-ok" style="margin-top:6px">Online</span></div>
+          <div>WhatsApp<br><span class="pill p-ok" style="margin-top:6px">+91 97171…</span></div>
+          <div>Call back<br><span class="pill p-blue" style="margin-top:6px">10am–7pm</span></div>
+        </div>
+        <p class="eyebrow" style="margin:22px 0 4px">Raise a ticket</p>
+        <p class="sub" style="font-size:12.5px;margin-bottom:10px">Your Student ID <b class="gold" id="tk-sid"></b> is attached automatically.</p>
+        <div class="field"><select class="inp" id="tk-cat"><option>Video not playing</option><option>Payment issue</option><option>Case study / report</option><option>Certificate</option><option>Other</option></select></div>
+        <div class="field"><textarea class="inp" id="tk-msg" rows="3" style="padding:12px 14px;resize:none" placeholder="Describe your issue"></textarea></div>
+        <button class="btn" onclick="raiseTicket()">Submit ticket</button>
+        <p class="eyebrow" style="margin:24px 0 10px">Your tickets</p>
+        <div class="chips" id="tk-chips" style="padding:0 0 10px"></div>
+        <div id="tickets"></div>
+        <p class="eyebrow" style="margin:22px 0 10px">FAQs</p>
+        <div id="faqs"></div>
+        <div style="height:16px"></div>
+      </div>
+    </div>
+  </div>
+
+  <button class="avatar" id="avatar" onclick="openProfile()" aria-label="Open profile"></button>
+  <button class="bell" onclick="openNotes()" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 21a2 2 0 004 0"/></svg><span class="bd" id="bell-bd"></span></button>
+
+  <nav class="nav" id="nav" aria-label="Main">
+    <button class="on" data-t="class" onclick="setTab('class')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/></svg>Class</button>
+    <button data-t="pay" onclick="setTab('pay')"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Payment</button>
+    <button data-t="cases" onclick="setTab('cases')"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Case Studies</button>
+    <button data-t="cert" onclick="setTab('cert')"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 21l5-3 5 3-1.5-7"/></svg>Certificate</button>
+    <button data-t="support" onclick="setTab('support')"><svg viewBox="0 0 24 24"><path d="M4 13v-1a8 8 0 0116 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/></svg>Support</button>
+  </nav>
+</section>
+
+<!-- VIDEO PLAYER -->
+<div class="full" id="video">
+  <div class="fhead"><button class="back" onclick="closeVideo()">← Back</button><span class="eyebrow" id="v-no" style="margin-left:auto"></span></div>
+  <div class="player">
+    <button class="big" id="v-play" onclick="togglePlay()" aria-label="Play or pause" style="background:rgba(255,255,255,.2);cursor:pointer"></button>
+    <div class="bar"><div class="prog" style="margin:0;background:rgba(255,255,255,.25)"><b id="v-bar" style="width:0"></b></div>
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:6px"><span id="v-time">0:00</span><span id="v-dur"></span></div></div>
+  </div>
+  <div class="scroll pad" style="padding-top:16px">
+    <h2 id="v-title" style="margin-bottom:6px"></h2>
+    <p class="sub" id="v-meta" style="margin-bottom:14px"></p>
+    <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap"><button class="chip on" id="v-lang" onclick="openLang()" aria-label="Change video language"></button><span class="chip">1x speed</span><span class="chip">Subtitles</span></div>
+    <button class="btn" id="v-done" onclick="completeVideo()">Mark as complete</button>
+    <p class="sub" style="font-size:12px;margin-top:12px">Prototype: the player simulates playback. The live app streams the video here.</p>
+  </div>
+</div>
+
+<!-- PROFILE -->
+<div class="full" id="profile">
+  <div class="fhead"><button class="back" onclick="$('#profile').classList.remove('on')">← Back</button><b style="margin-left:auto;margin-right:10px">My profile</b></div>
+  <div class="scroll pad" style="padding-top:18px" id="profile-body"></div>
+</div>
+
+<!-- CASE DETAIL -->
+<div class="full" id="case">
+  <div class="fhead"><button class="back" onclick="$('#case').classList.remove('on')">← Back</button></div>
+  <div class="scroll pad" style="padding-top:16px" id="case-body"></div>
+</div>
+
+<!-- PAYMENT SHEET -->
+<div class="ov" id="pay-ov">
+  <div class="sheet"><div class="grab"></div><div class="in" id="pay-sheet"></div></div>
+</div>
+
+<!-- NOTIFICATIONS -->
+<div class="ov" id="notif-ov" style="z-index:70" onclick="if(event.target===this)$('#notif-ov').classList.remove('on')">
+  <div class="sheet"><div class="grab"></div><div class="in">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h2>Notifications</h2><button class="back" onclick="readAll()">Mark all read</button></div>
+    <div id="notif-list"></div>
+  </div></div>
+</div>
+
+<!-- LANGUAGE SHEET -->
+<div class="ov" id="lang-ov" style="z-index:70" onclick="if(event.target===this)closeLang()">
+  <div class="sheet"><div class="grab"></div><div class="in">
+    <p class="eyebrow">Video language</p><h2 style="margin:4px 0 6px">Change language</h2>
+    <p class="sub" style="font-size:13px;margin-bottom:14px">Applies to all videos. Your progress and watch position stay the same. You can change it again anytime.</p>
+    <div id="lang-list"></div>
+  </div></div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const STATES=['Andhra Pradesh','Assam','Bihar','Chhattisgarh','Delhi','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Odisha','Punjab','Rajasthan','Tamil Nadu','Telangana','Uttar Pradesh','Uttarakhand','West Bengal','Other'];
+const LANGS=['Hindi','English','Tamil','Telugu','Kannada','Malayalam','Marathi','Bengali','Gujarati'];
+const GST=0.18; // assumed 18% GST
+const inr=n=>'₹'+n.toLocaleString('en-IN');
+function offerOn(){return !S.demoStart||Date.now()-S.demoStart<=3600000}
+function base(){return offerOn()?5000:6000}
+function gstAmt(){return Math.round(base()*GST)}
+function total(){return base()+gstAmt()}
+function mmss(){const s=Math.max(0,Math.floor((S.demoStart+3600000-Date.now())/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function offerLine(){return !S.demoStart?'Your 60-minute timer starts when you play the free demo':offerOn()?'⏱ '+mmss()+' left to pay ₹5,000 + GST':'Offer ended. Price is now ₹6,000 + GST'}
+function barLine(){return !S.demoStart?'Offer ₹5,000 + GST · starts at demo':offerOn()?'₹5,000 + GST · ⏱ '+mmss()+' left':'₹6,000 + GST'}
+function tick(){const o=offerOn();if(S.lastOffer!==o){S.lastOffer=o;if(S.name)renderAll()}
+  const u=$('#ub-sub');if(u)u.textContent=barLine();
+  const p=$('#pay-timer');if(p)p.textContent=offerLine()}
+setInterval(()=>{if(typeof S!=='undefined')tick()},1000);
+const VIDEOS=[
+ ['Introduction to Credit Score',45],['How CIBIL Score is Calculated',55],['Reading Your Credit Report',50],['Dispute Letter Strategy',60],['Negotiating with Creditors',55],['Removing Late Payments',65],['Handling Settled Accounts',50],['Credit Utilization Mastery',40],['Building New Credit Lines',55],['Enquiry Management',45],['Student and Business Credit',50],['Home Loan Credit Planning',60],['Legal Framework and RBI Rules',70],['Running a Credit Repair Business',75],['Client Acquisition Strategies',60],['Pricing Your Services',45],['Case Studies and Real Reports',80],['Course Wrap-up and Next Steps',40]
+]; // index 0 = free demo, 1..17 = paid
+const CASES=[
+ {id:'CS-01',issue:'Late payment',title:'Three missed credit card EMIs',bureau:'CIBIL',a:612,b:731,date:'12 Nov',free:true,
+  rows:[['HDFC Credit Card','30/60 days late',1],['SBI Personal Loan','Standard',0],['Bajaj Finance','Standard',0]],
+  found:'Three late-payment marks on one card over 4 months, all from a single billing issue.',
+  steps:['Collected bank statements proving auto-debit failure','Sent a goodwill request to the bank','Filed a dispute on the bureau portal with proof','Followed up after 30 days'],res:'Late-payment marks removed after bank confirmation.'},
+ {id:'CS-02',issue:'Settled account',title:'Personal loan closed as "Settled"',bureau:'Experian',a:548,b:689,date:'10 Nov',rows:[['ICICI Personal Loan','Settled',1],['Axis Credit Card','Standard',0]],
+  found:'A loan paid in full after a short delay was reported as Settled instead of Closed.',steps:['Obtained the No Dues Certificate','Raised a status-correction request with the lender','Escalated to the bureau with the certificate','Verified the update on a fresh report'],res:'Status corrected from Settled to Closed.'},
+ {id:'CS-03',issue:'Written-off',title:'Old credit card written off',bureau:'CRIF High Mark',a:503,b:644,date:'05 Nov',rows:[['Kotak Credit Card','Written-off',1],['Home Loan','Standard',0]],
+  found:'Written-off card with an outstanding amount that did not match lender records.',steps:['Requested the account statement from the lender','Negotiated the final amount','Obtained a closure letter','Asked the lender to update the bureau'],res:'Account updated to Closed after settlement letter.'},
+ {id:'CS-04',issue:'Wrong information',title:'Another person\'s loan on the report',bureau:'CIBIL',a:590,b:722,date:'28 Oct',rows:[['Unknown NBFC Loan','Overdue',1],['Federal Bank Card','Standard',0]],
+  found:'An account not taken by the client appeared, likely a name and DOB mix-up.',steps:['Confirmed the client never held the account','Filed an identity-mismatch dispute with ID proof','Sent a copy to the lender','Tracked the dispute to resolution'],res:'Account removed from the report.'},
+ {id:'CS-05',issue:'High utilisation',title:'Card limits used above 90%',bureau:'Equifax',a:635,b:708,date:'22 Oct',rows:[['Yes Bank Card','Limit used 94%',1],['AU Bank Card','Limit used 88%',1],['Personal Loan','Standard',0]],
+  found:'Two cards close to their limits were pulling the score down.',steps:['Paid down balances before the statement date','Requested a limit increase on one card','Spread spends across both cards','Rechecked after 2 billing cycles'],res:'Utilisation reduced below 30%.'},
+ {id:'CS-06',issue:'Too many enquiries',title:'Nine loan enquiries in 60 days',bureau:'CIBIL',a:621,b:690,date:'15 Oct',rows:[['Hard enquiries (9)','Last 60 days',1],['Axis Bank Card','Standard',0]],
+  found:'Client applied to many lenders at once; each enquiry was recorded.',steps:['Identified enquiries not initiated by the client','Disputed unauthorised ones','Advised a 6-month application pause','Rechecked the report'],res:'Unauthorised enquiries removed; no new ones added.'},
+ {id:'CS-07',issue:'Late payment',title:'Auto-debit failed on a home loan',bureau:'Experian',a:660,b:748,date:'08 Oct',rows:[['LIC Housing Loan','15 days late',1],['SBI Card','Standard',0]],
+  found:'One late mark caused by a mandate failure on the lender side.',steps:['Got a lender letter confirming the mandate fault','Filed a correction request','Escalated to the bureau','Confirmed the update'],res:'Late mark removed.'},
+ {id:'CS-08',issue:'Wrong information',title:'Closed loan still shown as active',bureau:'CRIF High Mark',a:598,b:701,date:'01 Oct',rows:[['Tata Capital Loan','Active (should be Closed)',1],['HDFC Card','Standard',0]],
+  found:'Loan closed two years ago but still reported as active with an overdue balance.',steps:['Collected the foreclosure letter','Sent a correction request to the lender','Filed a bureau dispute with the letter','Verified closure'],res:'Account marked Closed; overdue amount cleared.'}
+];
+const ISSUES=['All',...new Set(CASES.map(c=>c.issue))];
+const FAQ=[['Can I change the video language later?','Yes. Open any video and tap the language button, or tap Change language on the Class tab. Your progress is kept.'],['How does the price work?','Play the free demo and a 60-minute timer starts. Pay within 60 minutes and the price is ₹5,000 + GST. After 60 minutes it is ₹6,000 + GST.'],['Where do I pay?','Use the Pay now bar on the Class tab, tap any locked video, or open the Payment tab. All go to the same secure checkout.'],['Can I get a refund?','No. Payments are final once made, so please watch the free demo first.'],['How do I get my certificate?','Finish all 17 paid videos and the certificate is ready to download. There is no test.'],['Are case studies free?','Yes, all case studies are free for everyone.']];
+
+const S={demoStart:null,lastOffer:true,paidAmt:0,phone:'',name:'',email:'',state:'',lang:'',paid:false,done:new Set(),tickets:[{id:'TKT-2291',t:'Video not playing',s:'Open',d:'24 Nov',m:'The demo video stops after a few minutes.',r:'We are checking this with the video team. We will update you within 24 hours.'},{id:'TKT-2260',t:'Payment issue',s:'Closed',d:'18 Nov',m:'Money was deducted but the payment page showed an error.',r:'The payment was confirmed on our side and your course is active. Sorry for the trouble.'},{id:'TKT-2204',t:'Certificate',s:'Closed',d:'09 Nov',m:'When will the certificate be available?',r:'The certificate unlocks after you finish all 17 paid videos.'}],tkF:'All',tkOpen:null,filter:'All',cur:0,playing:false,pct:0,timer:null,otpT:null};
+
+S.notes=[{t:'Welcome to Credit Saar',b:'Watch the free demo video to get started.',w:'Just now',r:false},{t:'New live class',b:'Dispute Letter Workshop · Tomorrow 7:00 PM IST.',w:'1 hour ago',r:false},{t:'Ticket #TKT-2291',b:'Support replied to your ticket.',w:'Yesterday',r:true}];
+function addNote(t,b){S.notes.unshift({t,b,w:'Just now',r:false});drawBell()}
+function drawBell(){const n=S.notes.filter(x=>!x.r).length,e=$('#bell-bd');e.textContent=n;e.style.display=n?'flex':'none'}
+function openNotes(){$('#notif-list').innerHTML=S.notes.map(n=>`<div class="nt ${n.r?'read':''}"><i></i><div><b style="font-size:14px">${n.t}</b><div class="sub" style="font-size:13px">${n.b}</div><div style="font-size:11px;color:var(--mut);margin-top:3px">${n.w}</div></div></div>`).join('');$('#notif-ov').classList.add('on')}
+function readAll(){S.notes.forEach(n=>n.r=true);drawBell();openNotes()}
+function go(id){$$('.screen').forEach(s=>s.classList.remove('on'));$('#'+id).classList.add('on')}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2400)}
+
+/* login */
+function sendOtp(){S.phone=$('#ph').value;$('#ph-show').textContent='+91 '+S.phone;$('#login-1').style.display='none';$('#login-2').style.display='';$('#otp').focus();
+  let n=30;clearInterval(S.otpT);S.otpT=setInterval(()=>{n--;$('#resend').textContent=n>0?'Resend OTP in '+n+'s':'Resend OTP';if(n<=0)clearInterval(S.otpT)},1000)}
+function verifyOtp(){clearInterval(S.otpT);$('#pm').value='+91 '+S.phone;go('s-profile')}
+
+/* profile */
+$('#ps').innerHTML='<option value="">Select your state</option>'+STATES.map(s=>`<option>${s}</option>`).join('');
+$('#pl').innerHTML='<option value="">Select language</option>'+LANGS.map(s=>`<option>${s}</option>`).join('');
+function saveProfile(){
+  const n=$('#pn').value.trim(),e=$('#pe').value.trim(),st=$('#ps').value,l=$('#pl').value;
+  const okName=/^[A-Za-z][A-Za-z .'-]{1,59}$/.test(n);
+  $('#e-pn').textContent=okName?'':'Enter your full name using letters only';
+  $('#e-pe').textContent=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)?'':'Enter a valid email address';
+  $('#e-ps').textContent=st?'':'Please select your state';
+  $('#e-pl').textContent=l?'':'Please select a language';
+  if(!okName||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)||!st||!l)return;
+  Object.assign(S,{name:n,email:e,state:st,lang:l,sid:'CS-2026-'+String(10000+Math.floor(Math.random()*89999))});
+  $('#hi').textContent='Hello, '+n.split(' ')[0];
+  go('app');renderAll();setTab('class');
+}
+
+/* tabs */
+function setTab(t){$$('.tab').forEach(x=>x.classList.toggle('on',x.id==='t-'+t));$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  $('#unlock-bar').style.display=(t==='class'&&!S.paid)?'flex':'none';renderAll()}
+function initials(){return (S.name||'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')}
+function openProfile(){
+  $('#profile-body').innerHTML=`<div style="text-align:center;margin-bottom:18px"><div class="avatar" style="position:static;width:72px;height:72px;font-size:26px;margin:0 auto 10px">${initials()}</div><h2>${S.name}</h2>
+   <div style="margin-top:10px;display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 14px"><span class="sub" style="font-size:12px">Student ID</span><b class="gold">${S.sid}</b><button class="chip" style="min-height:32px" onclick="try{navigator.clipboard.writeText('${S.sid}');toast('Student ID copied')}catch(e){toast('Press and hold to copy')}">Copy</button></div></div>
+   <div class="kv"><span>Mobile</span><b>+91 ${S.phone}</b></div>
+   <div class="kv"><span>Course</span><span class="pill ${S.paid?'p-ok':'p-gold'}">${S.paid?'Enrolled':'Free demo only'}</span></div>
+   <div class="kv"><span>Progress</span><b>${S.done.size} of 18 videos</b></div>
+   <div class="field" style="margin-top:16px"><label for="pf-e">Email ID</label><input class="inp" id="pf-e" type="email" value="${S.email}"></div>
+   <div class="field"><label for="pf-s">State</label><select class="inp" id="pf-s">${STATES.map(s=>`<option ${s===S.state?'selected':''}>${s}</option>`).join('')}</select></div>
+   <div class="field"><label>Language</label><button class="inp" style="text-align:left;display:flex;justify-content:space-between;align-items:center" onclick="openLang()"><span>${S.lang}</span><span class="gold">Change</span></button></div>
+   <button class="btn" onclick="saveEdit()">Save changes</button>
+   <p class="sub" style="font-size:12px;margin:8px 0 18px">Your name is printed on the certificate and your mobile number is your login. To change them, raise a support ticket with your Student ID.</p>
+   <button class="row" style="padding:0;min-height:52px" onclick="$('#profile').classList.remove('on');setTab('pay')"><span class="t"><b>Payment and invoice</b></span><span class="gold">›</span></button>
+   <button class="row" style="padding:0;min-height:52px" onclick="$('#profile').classList.remove('on');setTab('support')"><span class="t"><b>Help and support</b></span><span class="gold">›</span></button>
+   <button class="btn ghost" style="margin:20px 0 24px;border-color:var(--bad);color:var(--bad)" onclick="location.reload()">Log out</button>`;
+  $('#profile').classList.add('on')}
+function saveEdit(){const e=$('#pf-e').value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('Enter a valid email address');return}
+  S.email=e;S.state=$('#pf-s').value;toast('Profile updated')}
+function renderAll(){$('#avatar').textContent=initials();drawBell();renderClass();renderPay();renderCases();renderCert();renderSupport();tick()}
+
+/* class */
+function renderClass(){
+  const total=VIDEOS.length,d=S.done.size,pct=Math.round(d/total*100);
+  $('#prog-txt').textContent=d+' of '+total+' done';$('#prog-bar').style.width=pct+'%';
+  $('#lang-btn').textContent='Language: '+S.lang+' · Change';
+  $('#lock-pill').textContent=S.paid?'Unlocked':'17 locked';$('#lock-pill').className='pill '+(S.paid?'p-ok':'p-gold');
+  $('#lessons').innerHTML=VIDEOS.slice(1).map((v,i)=>{const k=i+1,done=S.done.has(k);
+    const ic=S.paid?(done?'<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'):'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+    return `<button class="row ${done?'done':''}" onclick="${S.paid?`openVideo(${k})`:'openPay()'}"><span class="n">${ic}</span><span class="t"><b>${k}. ${v[0]}</b><span>${v[1]} min${S.paid?'':' · Locked'}</span></span>${S.paid?(done?'<span class="pill p-ok">Done</span>':'<span class="pill p-blue">Play</span>'):'<span class="pill p-gold">Unlock</span>'}</button>`}).join('');
+  $('#cs-strip').innerHTML=CASES.slice(0,5).map(c=>`<button class="cs" onclick="openCase('${c.id}')"><span class="pill p-vio">${c.issue}</span><b>${c.title}</b><span class="sc">${c.bureau} · ${c.a} → ${c.b}</span></button>`).join('');
+  $('#unlock-bar').style.display=(S.paid||!$('#t-class').classList.contains('on'))?'none':'flex';
+}
+
+/* video */
+function openVideo(i){S.cur=i;S.pct=0;S.playing=false;clearInterval(S.timer);
+  $('#v-no').textContent=i===0?'FREE DEMO':'LESSON '+i+' OF 17';$('#v-title').textContent=VIDEOS[i][0];
+  $('#v-meta').textContent=VIDEOS[i][1]+' minutes';$('#v-dur').textContent=VIDEOS[i][1]+':00';$('#v-lang').textContent='Language: '+S.lang+' ▾';
+  $('#v-done').style.display='';$('#v-done').textContent=S.done.has(i)?'Completed ✓':'Mark as complete';$('#v-done').disabled=S.done.has(i);
+  drawPlayer();$('#video').classList.add('on')}
+function drawPlayer(){$('#v-play').innerHTML=S.playing?'<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>':'<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>';
+  $('#v-bar').style.width=S.pct+'%';const m=Math.round(S.pct/100*VIDEOS[S.cur][1]);$('#v-time').textContent=m+':00'}
+function openLang(){$('#lang-list').innerHTML=LANGS.map(l=>`<button class="row" style="padding:0 6px;min-height:52px" onclick="setLang('${l}')"><span class="t"><b>${l}</b></span>${l===S.lang?'<span class="pill p-ok">Selected</span>':''}</button>`).join('');$('#lang-ov').classList.add('on')}
+function closeLang(){$('#lang-ov').classList.remove('on')}
+function setLang(l){S.lang=l;closeLang();if($('#video').classList.contains('on'))$('#v-lang').textContent='Language: '+l+' ▾';renderAll();toast('Language changed to '+l)}
+function togglePlay(){S.playing=!S.playing;clearInterval(S.timer);
+  if(S.playing&&S.cur===0&&!S.demoStart){S.demoStart=Date.now();toast('Your 60-minute offer price of ₹5,000 + GST has started');addNote('Offer started','Enrol within 60 minutes to get ₹5,000 + GST. After that it is ₹6,000 + GST.');tick()}
+  if(S.playing)S.timer=setInterval(()=>{S.pct=Math.min(100,S.pct+1);if(S.pct>=100){S.playing=false;clearInterval(S.timer);completeVideo()}drawPlayer()},120);drawPlayer()}
+function completeVideo(){S.done.add(S.cur);$('#v-done').textContent='Completed ✓';$('#v-done').disabled=true;S.pct=100;S.playing=false;clearInterval(S.timer);drawPlayer();toast('Lesson marked complete');renderAll()}
+function closeVideo(){clearInterval(S.timer);S.playing=false;$('#video').classList.remove('on');renderAll()}
+
+/* payment */
+function openPay(){setTab('pay')}
+function renderPay(){
+  if(S.paid){$('#pay-body').innerHTML=`<div class="tophead"><p class="eyebrow">Payment</p><h2>You are enrolled</h2></div><div class="pad" style="padding-top:16px">
+   <div class="card" style="border-color:rgba(74,222,128,.4)"><span class="pill p-ok">PAID</span><h2 style="margin:10px 0 4px">Full Course · ${inr(S.paidAmt)} incl. GST</h2><p class="sub">Order #CD-${S.phone.slice(-4)}-2611 · 25 Nov 2026</p>
+   <p class="sub" style="margin-top:10px;font-size:13px">All 17 paid videos and the certificate are unlocked. A GST invoice was sent to ${S.email}.</p></div>
+   <button class="btn" style="margin-top:16px" onclick="setTab('class')">Continue learning</button></div>`;return}
+  const on=offerOn();
+  $('#pay-body').innerHTML=`<div class="tophead"><p class="eyebrow">Payment</p><h2>Unlock the full course</h2></div><div class="pad" style="padding-top:16px">
+   <div class="card" style="border-color:rgba(212,175,55,.45)">
+   <div style="background:${on?'rgba(74,222,128,.12)':'rgba(248,113,113,.12)'};border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:13px;font-weight:600;color:${on?'var(--ok)':'var(--bad)'}" id="pay-timer">${offerLine()}</div>
+   <div style="display:flex;gap:10px;margin-bottom:14px">
+     <div style="flex:1;border-radius:14px;padding:12px;text-align:center;border:2px solid ${on?'var(--gold)':'var(--line)'};opacity:${on?1:.45}"><div class="sub" style="font-size:11.5px">Within 60 min</div><div style="font-size:24px;font-weight:700;${on?'':'text-decoration:line-through'}" class="gold">₹5,000</div><div class="sub" style="font-size:11px">+ GST</div></div>
+     <div style="flex:1;border-radius:14px;padding:12px;text-align:center;border:2px solid ${on?'var(--line)':'var(--gold)'};opacity:${on?.7:1}"><div class="sub" style="font-size:11.5px">After 60 min</div><div style="font-size:24px;font-weight:700">₹6,000</div><div class="sub" style="font-size:11px">+ GST</div></div>
+   </div>
+   <div style="background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:12px">
+     <div class="check" style="margin-bottom:6px"><i style="color:var(--gold)">1</i>Play the free demo video</div>
+     <div class="check" style="margin-bottom:6px"><i style="color:var(--gold)">2</i>Your 60-minute timer starts</div>
+     <div class="check" style="margin-bottom:0"><i style="color:var(--gold)">3</i>Pay before it ends to get ₹5,000</div>
+   </div>
+   <p class="sub" style="font-size:13px">You pay now: ${inr(base())} + GST (${inr(gstAmt())}) = <b style="color:var(--text)">${inr(total())}</b></p>
+   <div style="margin:14px 0 4px">${['17 paid video lessons in '+S.lang+' (change language anytime)','Certificate on completion','Live classes and support','Case studies stay free for everyone'].map(x=>`<div class="check"><i>✓</i>${x}</div>`).join('')}</div>
+   <button class="btn" onclick="showPaySheet()">Pay ${inr(total())} securely</button>
+   <div class="opt"><div>UPI</div><div>Card</div><div>Net banking</div></div></div>
+   <p class="sub" style="font-size:12px;margin:14px 0 8px;text-align:center">Secured by Cashfree · GST invoice provided · No refund once paid</p>
+   ${S.demoStart&&on?'<button class="back" style="margin:0 auto 20px;display:block;font-size:12px" onclick="S.demoStart=Date.now()-3600001;tick();renderAll()">Prototype only: skip ahead 1 hour</button>':'<div style="height:20px"></div>'}</div>`}
+function showPaySheet(){
+  $('#pay-sheet').innerHTML=`<p class="eyebrow">Checkout</p><h2 style="margin:4px 0 14px">Confirm payment</h2>
+   <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><span class="sub">Full Course</span><span>${inr(base())}</span></div>
+   <div style="display:flex;justify-content:space-between;margin-bottom:8px"><span class="sub">GST 18%</span><span>${inr(gstAmt())}</span></div>
+   <div style="display:flex;justify-content:space-between;margin-bottom:8px;border-top:1px solid var(--line);padding-top:8px"><b>Total</b><b class="gold">${inr(total())}</b></div>
+   <div style="display:flex;justify-content:space-between"><span class="sub">Student</span><span>${S.name}</span></div></div>
+   <p class="sub" style="font-size:12.5px;margin:12px 0 16px">The live app opens your secure Cashfree payment link here. Prototype: this simulates a successful payment.</p>
+   <button class="btn" id="do-pay" onclick="doPay()">Pay ${inr(total())}</button>
+   <button class="back" style="margin:6px auto 0;display:block" onclick="$('#pay-ov').classList.remove('on')">Cancel</button>`;
+  $('#pay-ov').classList.add('on')}
+function doPay(){const b=$('#do-pay');b.disabled=true;b.textContent='Processing…';setTimeout(()=>{S.paidAmt=total();S.paid=true;addNote('Payment successful','Full course unlocked. GST invoice sent to your email.');$('#pay-ov').classList.remove('on');toast('Payment successful. Course unlocked');renderAll();setTab('pay')},1200)}
+
+/* case studies */
+function renderCases(){
+  $('#chips').innerHTML=ISSUES.map(i=>`<button class="chip ${S.filter===i?'on':''}" onclick="S.filter='${i}';renderCases()">${i}</button>`).join('');
+  $('#cs-list').innerHTML=CASES.filter(c=>S.filter==='All'||c.issue===S.filter).map(c=>{
+   return `<button class="cs" style="flex:none;width:100%;color:inherit" onclick="openCase('${c.id}')"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill p-vio">${c.issue}</span><span class="pill p-ok">FREE</span></div>
+   <b>${c.title}</b><div class="score"><span class="a">${c.a}</span><span class="sc">→</span><span class="b">${c.b}</span><span class="sc" style="margin-left:auto;font-weight:400">${c.bureau} · ${c.date}</span></div></button>`}).join('')}
+function openCase(id){const c=CASES.find(x=>x.id===id);
+  $('#case-body').innerHTML=`<span class="pill p-vio">${c.issue}</span><h2 style="margin:8px 0 4px">${c.title}</h2><p class="sub" style="margin-bottom:14px">${c.id} · ${c.bureau} · added by admin ${c.date}</p>
+   <div class="card" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center"><div><p class="eyebrow">Score</p><div class="score" style="font-size:22px"><span class="a">${c.a}</span><span class="sc">→</span><span class="b">${c.b}</span></div></div><span class="pill p-ok">+${c.b-c.a}</span></div></div>
+   <p class="eyebrow" style="margin-bottom:8px">Credit report extract (red = issue)</p>
+   <div class="card" style="padding:6px 8px;margin-bottom:6px"><table class="tbl"><tr><th>Account</th><th>Status</th></tr>${c.rows.map(r=>`<tr class="${r[2]?'flag':''}"><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div>
+   <p class="sub" style="font-size:12px;margin-bottom:16px">Full report PDF: ${c.id}_report.pdf (client details hidden)</p>
+   <p class="eyebrow" style="margin-bottom:6px">What was wrong</p><p class="sub" style="margin-bottom:16px">${c.found}</p>
+   <p class="eyebrow" style="margin-bottom:2px">How it was fixed</p>${c.steps.map((s,i)=>`<div class="step"><span class="dot">${i+1}</span><span class="sub" style="color:var(--text)">${s}</span></div>`).join('')}
+   <div class="card" style="border-color:rgba(74,222,128,.4);margin:8px 0 24px"><p class="eyebrow">Result</p><p style="margin-top:4px">${c.res}</p></div>`;
+  $('#case').classList.add('on')}
+
+/* certificate */
+function renderCert(){
+  const paidDone=[...S.done].filter(i=>i>0).length,all=paidDone>=17;
+  const st=[['Enrol and pay',S.paid],['Complete all 17 videos',all],['Download certificate',S.paid&&all]];
+  const firstOpen=st.findIndex(x=>!x[1]);
+  $('#cert-body').innerHTML=`<div class="tophead"><p class="eyebrow">Achievement</p><h2>Certificate</h2></div><div class="pad" style="padding-top:16px">
+   <div class="card" style="text-align:center;background:linear-gradient(135deg,#1a2e0a,#122530);border-color:rgba(212,175,55,.35)"><div style="font-size:12px" class="eyebrow gold">Credit Saar</div><h2 style="margin:8px 0 4px">Certified Credit Repair Consultant</h2><p class="sub">${S.name||'Your name'} · ${S.sid||''}</p>
+   <p class="pill ${S.paid&&all?'p-ok':'p-gold'}" style="margin-top:12px">${S.paid&&all?'Ready to download':'Locked · '+paidDone+' of 17 videos done'}</p></div>
+   <div style="margin:18px 0 6px">${st.map((x,i)=>`<div class="step"><span class="dot ${x[1]?'ok':i===firstOpen?'now':''}">${x[1]?'✓':i+1}</span><span style="padding-top:4px;font-size:14px;color:${x[1]?'var(--ok)':'var(--text)'}">${x[0]}</span></div>`).join('')}</div>
+   ${S.paid&&all?`<button class="btn" onclick="toast('Certificate PDF downloaded')">Download certificate (PDF)</button>`:`<button class="btn" onclick="setTab('${S.paid?'class':'pay'}')">${S.paid?'Continue learning':'Unlock the course'}</button>`}</div>`}
+
+/* support */
+function renderSupport(){$('#tk-sid').textContent=S.sid||'';
+  $('#tk-chips').innerHTML=['All','Open','Closed'].map(f=>`<button class="chip ${S.tkF===f?'on':''}" onclick="S.tkF='${f}';renderSupport()">${f} (${S.tickets.filter(t=>f==='All'||t.s===f).length})</button>`).join('');
+  const L=S.tickets.filter(t=>S.tkF==='All'||t.s===S.tkF);
+  $('#tickets').innerHTML=L.length?L.map(t=>`<div class="card" style="padding:0;margin-bottom:8px"><button style="width:100%;background:none;border:none;text-align:left;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px" onclick="S.tkOpen=S.tkOpen==='${t.id}'?null:'${t.id}';renderSupport()"><span><b style="font-size:13px">#${t.id}</b> <span class="sub" style="font-size:12px">· ${t.d}</span><div class="sub" style="font-size:12.5px">${t.t}</div></span><span class="pill ${t.s==='Open'?'p-gold':'p-ok'}">${t.s}</span></button>
+   ${S.tkOpen===t.id?`<div style="padding:0 14px 14px;font-size:13px"><p class="eyebrow" style="margin-bottom:4px">You wrote</p><p style="margin-bottom:10px">${t.m}</p><p class="eyebrow" style="margin-bottom:4px">Support reply</p><p class="sub" style="font-size:13px">${t.r||'Awaiting reply. We usually respond within 24 hours.'}</p></div>`:''}</div>`).join(''):'<p class="sub" style="font-size:13px">No tickets here.</p>';
+  $('#faqs').innerHTML=FAQ.map((f,i)=>`<div class="faq" id="fq${i}"><button onclick="$('#fq${i}').classList.toggle('on')">${f[0]}<span class="gold">+</span></button><p>${f[1]}</p></div>`).join('')}
+function raiseTicket(){const m=$('#tk-msg').value.trim();if(!m){toast('Please describe your issue');return}
+  S.tickets.unshift({id:'TKT-'+(2292+S.tickets.length),t:$('#tk-cat').value,s:'Open',d:'Today',m:m.replace(/</g,'&lt;'),r:''});S.tkF='All';$('#tk-msg').value='';toast('Ticket submitted. Reply within 24 hours');renderSupport()}
+</script>
+</body>
+</html>

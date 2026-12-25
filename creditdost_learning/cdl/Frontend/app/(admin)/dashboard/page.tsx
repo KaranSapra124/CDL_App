@@ -56,11 +56,11 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">Telemetry & operations</p>
-          <h1 className="mt-1 text-3xl font-bold text-slate-900">Dashboard overview</h1>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">Overview</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Good morning, here’s the pulse.</h1>
           <p className="mt-1 text-sm text-slate-500">
             Learning engagement and revenue, read live from the database.
           </p>
@@ -70,7 +70,7 @@ export default function DashboardPage() {
           <select
             value={range}
             onChange={(e) => changeRange(e.target.value as RangeKey)}
-            className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 shadow-sm focus:border-slate-400 focus:outline-none"
           >
             {RANGE_OPTIONS.map((o) => (
               <option key={o.key} value={o.key}>

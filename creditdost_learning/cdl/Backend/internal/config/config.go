@@ -20,6 +20,8 @@ type Config struct {
 	AdminOrigin     string // origin of the admin web app allowed to call the API directly, e.g. http://localhost:3000; empty = no CORS
 	StudentOrigin   string // origin of the student web app (Flutter web), e.g. http://localhost:5050; empty = no CORS
 	Transcode       bool   // run the video transcoder inside this process
+	MockCheckout    bool   // MOCK_CHECKOUT=true lets students enrol without paying. Testing only; keep false in production
+	MockOTP         bool   // MOCK_OTP=true lets the app sign in by mobile number with no OTP check. Testing only; anyone could sign in as any student
 	FFmpegPath      string // ffmpeg executable
 	FFprobePath     string // ffprobe executable
 	SMTPHost        string
@@ -43,6 +45,8 @@ func Load() (Config, error) {
 		AdminOrigin:     os.Getenv("ADMIN_ORIGIN"),
 		StudentOrigin:   getenv("STUDENT_ORIGIN", "http://localhost:5050"),
 		Transcode:       getbool("TRANSCODE_ENABLED", true),
+		MockCheckout:    getbool("MOCK_CHECKOUT", false),
+		MockOTP:         getbool("MOCK_OTP", false),
 		FFmpegPath:      getenv("FFMPEG_PATH", "ffmpeg"),
 		FFprobePath:     getenv("FFPROBE_PATH", "ffprobe"),
 		SMTPHost:        os.Getenv("SMTP_HOST"),

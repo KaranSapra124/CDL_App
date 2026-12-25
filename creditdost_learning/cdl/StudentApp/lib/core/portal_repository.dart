@@ -1,13 +1,13 @@
 import 'api_client.dart';
 import 'models.dart';
 
-/// Every call the student app makes. Paths are under /api/student, which the backend's
-/// portal package mounts (see Backend/internal/httpapi/router.go).
+/// Every call the student app makes. The backend mounts them at /api/student (see
+/// Backend/internal/httpapi/router.go). apiBaseUrl already ends in /api, so paths start at /student.
 class PortalRepository {
   PortalRepository(this._api);
 
   final ApiClient _api;
-  static const _base = '/api/student';
+  static const _base = '/student';
 
   Map<String, dynamic> _map(dynamic d) => Map<String, dynamic>.from(d as Map);
 
@@ -23,20 +23,25 @@ class PortalRepository {
   Future<void> register({required String name, required String email, required String password}) =>
       _api.send('POST', '$_base/auth/register', body: {'name': name, 'email': email, 'password': password});
 
+  /// Signs in and keeps the bearer token for every later request. Returns the student's profile.
   Future<Profile> login({required String email, required String password}) async {
-    await _api.send('POST', '$_base/auth/login', body: {
+    final res = _map(await _api.send('POST', '$_base/auth/login', body: {
       'email': email,
       'password': password,
       'deviceLabel': 'Student app',
-    });
+    }));
+    _api.setToken(res['token'] as String);
     return me();
   }
 
-  Future<void> logout() => _api.send('POST', '$_base/auth/logout');
-
-  /// Sets a new password from the forgot-password form. Signs out the student's other sessions.
-  Future<void> resetPassword({required String email, required String password}) =>
-      _api.send('POST', '$_base/auth/reset-password', body: {'email': email, 'password': password});
+  /// Ends the session on the server and forgets the token on this device.
+  Future<void> logout() async {
+    try {
+      await _api.send('POST', '$_base/auth/logout');
+    } finally {
+      _api.clearToken();
+    }
+  }
 
   Future<Profile> me() async => Profile.fromJson(_map(await _api.send('GET', '$_base/me')));
 
@@ -84,11 +89,34 @@ class PortalRepository {
   Future<CourseDetail> course(int id) async =>
       CourseDetail.fromJson(_map(await _api.send('GET', '$_base/courses/$id')));
 
-  /// Streaming URL for a module. Needs the session cookie (see ApiClient.cookieHeaderFor).
+  /// Streaming URL for a module (HLS playlist). The server checks access on every segment.
   Uri moduleStreamUrl(int moduleId) => _api.resolve('$_base/modules/$moduleId/hls/index.m3u8');
 
-  /// Headers the video player must send with [uri] so the session cookie is accepted.
-  Future<Map<String, String>> streamHeaders(Uri uri) async => {'Cookie': await _api.cookieHeaderFor(uri)};
+  Uri moduleThumbnailUrl(int moduleId) => _api.resolve('$_base/modules/$moduleId/thumbnail');
+
+  Future<List<int>?> moduleThumbnailBytes(int moduleId) => _api.getBytes('$_base/modules/$moduleId/thumbnail');
+
+  /// Headers the video player must send with [uri] (bearer token and session cookie).
+  Future<Map<String, String>> streamHeaders(Uri uri) => _api.mediaHeaders(uri);
+
+  /// Mock OTP sign-in by mobile number (no OTP is checked yet). Returns whether the profile is complete.
+  /// Throws ApiException with status 404 when no account has this number. Works only when the
+  /// server has MOCK_OTP=true.
+  Future<bool> mobileLogin(String mobile) async {
+    final res = _map(await _api.send('POST', '$_base/auth/mobile-login', body: {'mobile': mobile}));
+    _api.setToken(res['token'] as String);
+    return res['profileComplete'] as bool? ?? false;
+  }
+
+  /// Published case studies uploaded by the admin (GET /case-studies).
+  Future<List<CaseStudy>> caseStudies() async {
+    final list = _list(await _api.send('GET', '$_base/case-studies'));
+    return list.map((e) => CaseStudy.fromJson(_map(e))).toList();
+  }
+
+  /// Mock checkout: enrols the student without a payment. Works only when the server has
+  /// MOCK_CHECKOUT=true. Remove together with the checkout.
+  Future<void> mockEnroll(int courseId) => _api.send('POST', '$_base/courses/$courseId/mock-enroll');
 
   /// Saves watch position and completion (PUT /modules/{id}/progress).
   Future<void> saveProgress(int moduleId, {required int watchedSeconds, required bool completed}) =>

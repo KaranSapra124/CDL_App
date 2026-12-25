@@ -31,10 +31,10 @@ export function AdminHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-6 backdrop-blur">
-      <p className="text-sm text-slate-500">
-        Admin <span className="mx-1 text-slate-300">/</span>
-        <span className="font-semibold text-slate-900">Console</span>
+    <header className="sticky top-0 z-10 flex h-[72px] items-center justify-between border-b border-slate-200/80 bg-[#f7f8fa]/90 px-4 backdrop-blur sm:px-6 lg:px-8">
+      <p className="text-sm font-medium text-slate-500">
+        Workspace <span className="mx-2 text-slate-300">/</span>
+        <span className="font-semibold text-slate-900">Admin console</span>
       </p>
 
       <div className="flex items-center gap-4">
@@ -49,7 +49,7 @@ export function AdminHeader() {
         <button
           type="button"
           onClick={signOut}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900"
         >
           Sign out
         </button>

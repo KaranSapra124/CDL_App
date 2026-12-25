@@ -7,10 +7,12 @@ import { useEffect, useRef, useState } from "react";
  * Plays a module's HLS stream for admin checking. Chrome, Edge and Firefox use hls.js.
  * Safari plays HLS natively.
  */
-export function VideoPreview({ moduleId, title, onClose }: { moduleId: number; title: string; onClose: () => void }) {
+export function VideoPreview({ moduleId, title, videoVersion, onClose }: { moduleId: number; title: string; videoVersion: string; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const src = `/api/admin/modules/${moduleId}/hls/master.m3u8`;
+  // updatedAt changes when a replacement is uploaded/processed, preventing
+  // HLS.js, the browser, or an intermediary from reusing the old playlist.
+  const src = `/api/admin/modules/${moduleId}/hls/master.m3u8?v=${encodeURIComponent(videoVersion)}`;
 
   useEffect(() => {
     const video = videoRef.current;

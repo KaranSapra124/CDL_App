@@ -21,9 +21,9 @@ export function KpiCard({ label, value, sub, changePct }: KpiCardProps) {
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
-      <p className="text-3xl font-bold text-slate-900">{value}</p>
+    <div className="flex min-h-[148px] flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+      <p className="text-xs font-semibold text-slate-500">{label}</p>
+      <p className="text-[28px] font-bold tracking-tight text-slate-950">{value}</p>
       {trendText ? <p className={`text-xs font-medium ${trendClass}`}>{trendText}</p> : null}
       {sub ? <div className="text-xs text-slate-500">{sub}</div> : null}
     </div>

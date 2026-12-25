@@ -9,11 +9,12 @@ import 'package:path_provider/path_provider.dart';
 
 import 'web_credentials_stub.dart' if (dart.library.js_interop) 'web_credentials_web.dart';
 
-/// Base URL of the Go API. Override per build with --dart-define=API_BASE_URL=...
-/// 10.0.2.2 is the Android emulator's alias for the host machine (port 8080 from API_ADDR).
+/// Base URL of the student API (production, the same domain and API as the admin app). Paths in
+/// PortalRepository are relative to it. Override for local development with
+/// --dart-define=API_BASE_URL=http://<PC-LAN-IP>:8080/api (the local backend serves the same routes under /api).
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'http://10.0.2.2:8080',
+  defaultValue: 'https://learning.creditsaar.com/api',
 );
 
 class ApiException implements Exception {
@@ -28,15 +29,25 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Thin wrapper over Dio. The student session is an HTTP-only cookie (`cdl_student`), so the
-/// cookie jar is persisted to disk and replayed on every request, including media requests.
+/// Thin wrapper over Dio. The backend accepts the student token two ways: an HTTP-only cookie
+/// (web) or an `Authorization: Bearer` header (the Android app). The app sends the bearer token
+/// returned by sign-in on every request, and the cookie jar is kept for the web build.
 class ApiClient {
   ApiClient._(this._dio, this._jar);
 
   final Dio _dio;
   final CookieJar _jar;
 
+  /// Bearer token from the last successful sign-in. Null when signed out.
+  String? token;
+
+  void setToken(String value) => token = value;
+
+  void clearToken() => token = null;
+
   static Future<ApiClient> create({String baseUrl = apiBaseUrl}) async {
+    // Paths start with '/', so the base must not end with one.
+    baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), '');
     // path_provider has no web implementation, and the browser keeps its own cookies,
     // so the web build uses an in-memory jar and skips the cookie interceptor.
     final jar = kIsWeb
@@ -59,7 +70,18 @@ class ApiClient {
     } else {
       dio.interceptors.add(CookieManager(jar));
     }
-    return ApiClient._(dio, jar);
+    return ApiClient.withDio(dio, jar: jar);
+  }
+
+  /// Builds a client around [dio]. Used by [create], and by tests that pass a fake HTTP adapter.
+  factory ApiClient.withDio(Dio dio, {CookieJar? jar}) {
+    final client = ApiClient._(dio, jar ?? CookieJar());
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      final t = client.token;
+      if (t != null) options.headers['Authorization'] = 'Bearer $t';
+      handler.next(options);
+    }));
+    return client;
   }
 
   /// Sends a request and returns the decoded JSON body. Throws [ApiException] with the server's
@@ -124,11 +146,15 @@ class ApiClient {
     }
   }
 
-  /// Cookie header for media URLs (the video player does not share Dio's cookie jar).
-  Future<String> cookieHeaderFor(Uri uri) async {
+  /// Headers the video player needs for a streamed lesson: the bearer token and the session cookie.
+  Future<Map<String, String>> mediaHeaders(Uri uri) async {
     final cookies = await _jar.loadForRequest(uri);
-    return cookies.map((c) => '${c.name}=${c.value}').join('; ');
+    return {
+      if (token != null) 'Authorization': 'Bearer $token',
+      if (cookies.isNotEmpty) 'Cookie': cookies.map((c) => '${c.name}=${c.value}').join('; '),
+    };
   }
 
-  Uri resolve(String path) => Uri.parse(_dio.options.baseUrl).resolve(path);
+  /// Full URL for [path] (which starts with '/'), appended to the base so the base's path is kept.
+  Uri resolve(String path) => Uri.parse('${_dio.options.baseUrl}$path');
 }

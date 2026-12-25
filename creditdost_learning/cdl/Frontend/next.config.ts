@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
   // Nginx in production) those requests are forwarded to the Go API, so the
   // HTTP-only session cookie is set on the same origin and no CORS is needed.
   async rewrites() {
-    const apiUrl = process.env.API_URL ?? "http://localhost:8080";
+    const apiUrl = process.env.API_URL ?? "http://127.0.0.1:8090";
     return [
       {
         source: "/api/:path*",

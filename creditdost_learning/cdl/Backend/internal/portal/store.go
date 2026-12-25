@@ -25,6 +25,7 @@ var (
 	ErrLongPassword    = errors.New("password must be at most 72 bytes")
 	ErrLocked          = errors.New("this lesson is locked. Enrol in the course to watch it")
 	ErrNotReady        = errors.New("this lesson is still being prepared")
+	ErrLockedInOrder   = errors.New("finish the previous lesson to unlock this one")
 )
 
 // DeviceLimit is how many devices one student may be signed in on (PRD: 2).
@@ -114,16 +115,23 @@ func (s *Store) Login(ctx context.Context, email, password, deviceLabel, ip stri
 		return 0, 0, ErrSuspended
 	}
 
+	sessionID, err = s.openSession(ctx, studentID, deviceLabel, ip)
+	return studentID, sessionID, err
+}
+
+// openSession starts a session for the student and ends the oldest ones beyond DeviceLimit.
+func (s *Store) openSession(ctx context.Context, studentID int64, deviceLabel, ip string) (int64, error) {
 	tx, err := s.DB.Begin(ctx)
 	if err != nil {
-		return 0, 0, err
+		return 0, err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
+	var sessionID int64
 	if err := tx.QueryRow(ctx, `
 		insert into sessions (student_id, device_label, ip_address)
 		values ($1, $2, $3) returning id`, studentID, deviceLabel, ip).Scan(&sessionID); err != nil {
-		return 0, 0, err
+		return 0, err
 	}
 	if _, err := tx.Exec(ctx, `
 		update sessions set revoked_at = now()
@@ -132,9 +140,36 @@ func (s *Store) Login(ctx context.Context, email, password, deviceLabel, ip stri
 		  where student_id = $1 and revoked_at is null
 		  order by created_at desc, id desc
 		  offset $2)`, studentID, DeviceLimit); err != nil {
-		return 0, 0, err
+		return 0, err
 	}
-	return studentID, sessionID, tx.Commit(ctx)
+	return sessionID, tx.Commit(ctx)
+}
+
+// ErrNoAccount means no student has this mobile number yet.
+var ErrNoAccount = errors.New("no account is registered with this mobile number")
+
+// MobileSession signs in the student who has this mobile number. Used by the mock OTP step only.
+// profileComplete is true when the student has a name and a state, so the app can open the home page.
+func (s *Store) MobileSession(ctx context.Context, mobile, deviceLabel, ip string) (studentID, sessionID int64, profileComplete bool, err error) {
+	var name, state string
+	var suspended bool
+	err = s.DB.QueryRow(ctx, `
+		select id, name, state, suspended_at is not null from students where mobile = $1`, mobile).
+		Scan(&studentID, &name, &state, &suspended)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, 0, false, ErrNoAccount
+	}
+	if err != nil {
+		return 0, 0, false, err
+	}
+	if suspended {
+		return 0, 0, false, ErrSuspended
+	}
+	sessionID, err = s.openSession(ctx, studentID, deviceLabel, ip)
+	if err != nil {
+		return 0, 0, false, err
+	}
+	return studentID, sessionID, strings.TrimSpace(name) != "" && strings.TrimSpace(state) != "", nil
 }
 
 // CheckSession confirms the session is active and the student is not suspended, and records activity.
@@ -244,6 +279,7 @@ type ModuleItem struct {
 	ModuleNumber    int    `json:"moduleNumber"`
 	Title           string `json:"title"`
 	Description     string `json:"description"`
+	HasThumbnail    bool   `json:"hasThumbnail"`
 	DurationSeconds *int   `json:"durationSeconds"`
 	IsFreePreview   bool   `json:"isFreePreview"`
 	IsNew           bool   `json:"isNew"`
@@ -257,6 +293,24 @@ type CourseDetail struct {
 	CourseCard
 	Description string       `json:"description"`
 	Modules     []ModuleItem `json:"modules"`
+}
+
+// MockEnroll enrols a student in a public, active course without a payment. Only the
+// MOCK_CHECKOUT route calls it, and that route is off unless the flag is set. Remove it with the mock checkout.
+func (s *Store) MockEnroll(ctx context.Context, studentID, courseID int64) error {
+	var visible bool
+	if err := s.DB.QueryRow(ctx, `
+		select exists(select 1 from courses where id = $1 and status = 'active' and visibility = 'public')`,
+		courseID).Scan(&visible); err != nil {
+		return err
+	}
+	if !visible {
+		return ErrNotFound
+	}
+	_, err := s.DB.Exec(ctx, `
+		insert into enrollments (student_id, course_id, source) values ($1, $2, 'online')
+		on conflict (student_id, course_id) do nothing`, studentID, courseID)
+	return err
 }
 
 // Course returns one course for the student. Courses the student may not see return ErrNotFound.
@@ -290,7 +344,7 @@ func (s *Store) Course(ctx context.Context, courseID, studentID int64) (CourseDe
 	}
 
 	rows, err := s.DB.Query(ctx, `
-		select m.id, m.module_number, m.title, m.description, m.duration_seconds,
+		select m.id, m.module_number, m.title, m.description, m.thumbnail_path is not null, m.duration_seconds,
 		       m.is_free_preview, m.is_new, m.video_status = 'ready',
 		       coalesce(mp.completed, false), coalesce(mp.watched_seconds, 0)
 		from modules m
@@ -303,17 +357,26 @@ func (s *Store) Course(ctx context.Context, courseID, studentID int64) (CourseDe
 	defer rows.Close()
 
 	d.Modules = []ModuleItem{}
+	previousDone := true
 	for rows.Next() {
 		var m ModuleItem
-		if err := rows.Scan(&m.ID, &m.ModuleNumber, &m.Title, &m.Description, &m.DurationSeconds,
+		if err := rows.Scan(&m.ID, &m.ModuleNumber, &m.Title, &m.Description, &m.HasThumbnail, &m.DurationSeconds,
 			&m.IsFreePreview, &m.IsNew, &m.Ready, &m.Completed, &m.WatchedSeconds); err != nil {
 			return d, err
 		}
-		m.Locked = !(d.Enrolled || m.IsFreePreview)
+		// Enrolled students go through the lessons in order: a lesson unlocks when the one before it is complete.
+		if d.Enrolled {
+			m.Locked = !previousDone
+		} else {
+			m.Locked = !m.IsFreePreview
+		}
+		previousDone = previousDone && m.Completed
 		if m.Locked {
 			m.Description = ""
-			m.Completed = false
 			m.WatchedSeconds = 0
+			if !d.Enrolled {
+				m.Completed = false
+			}
 		}
 		if m.Completed {
 			d.CompletedModules++
@@ -326,12 +389,16 @@ func (s *Store) Course(ctx context.Context, courseID, studentID int64) (CourseDe
 // CanWatch reports whether the student may stream a module: it must be ready, and either the student is
 // enrolled in its course or the module is a free preview. Suspension is checked by CheckSession.
 func (s *Store) CanWatch(ctx context.Context, moduleID, studentID int64) error {
-	var ready, free, enrolled bool
+	var ready, free, enrolled, blocked bool
 	err := s.DB.QueryRow(ctx, `
 		select m.video_status = 'ready', m.is_free_preview,
-		       exists (select 1 from enrollments e where e.course_id = m.course_id and e.student_id = $2)
+		       exists (select 1 from enrollments e where e.course_id = m.course_id and e.student_id = $2),
+		       exists (select 1 from modules p
+		               left join module_progress mp on mp.module_id = p.id and mp.student_id = $2
+		               where p.course_id = m.course_id and p.module_number < m.module_number
+		                 and not coalesce(mp.completed, false))
 		from modules m join courses c on c.id = m.course_id
-		where m.id = $1 and c.status = 'active'`, moduleID, studentID).Scan(&ready, &free, &enrolled)
+		where m.id = $1 and c.status = 'active'`, moduleID, studentID).Scan(&ready, &free, &enrolled, &blocked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -340,6 +407,10 @@ func (s *Store) CanWatch(ctx context.Context, moduleID, studentID int64) error {
 	}
 	if !enrolled && !free {
 		return ErrLocked
+	}
+	// Enrolled students watch lessons in order.
+	if enrolled && blocked {
+		return ErrLockedInOrder
 	}
 	if !ready {
 		return ErrNotReady

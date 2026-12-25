@@ -22,6 +22,7 @@ import (
 	"creditdost/backend/internal/notify"
 	"creditdost/backend/internal/payments"
 	"creditdost/backend/internal/portal"
+	"creditdost/backend/internal/casestudies"
 	"creditdost/backend/internal/students"
 	"creditdost/backend/internal/support"
 )
@@ -56,6 +57,7 @@ func main() {
 		Payments: &payments.Store{DB: pool},
 		Support:  &support.Store{DB: pool},
 		Portal:   &portal.Store{DB: pool},
+		CaseStudies: &casestudies.Store{DB: pool},
 	}
 	// Email worker: sends queued notifications over SMTP. Without SMTP settings the queue waits.
 	if cfg.SMTPHost != "" {

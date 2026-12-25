@@ -10,6 +10,7 @@ import (
 	"log"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -222,9 +223,69 @@ func (s *Server) uploadCourseThumbnail(w http.ResponseWriter, r *http.Request) {
 	s.writeCourse(w, r, id, http.StatusOK)
 }
 
+func (s *Server) uploadModuleThumbnail(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(r, "id")
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid module id")
+		return
+	}
+	const maxImageBytes = 10 << 20
+	r.Body = http.MaxBytesReader(w, r.Body, maxImageBytes)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "send the image as multipart form data in a field named 'thumbnail'")
+		return
+	}
+	part, err := findPart(mr, "thumbnail")
+	if err != nil {
+		writeUploadError(w, err)
+		return
+	}
+	defer part.Close()
+	rel, _, err := s.saveUpload(part, fmt.Sprintf("thumbnails/module-%d", id), imageTypes)
+	if err != nil {
+		writeUploadError(w, err)
+		return
+	}
+	old, err := s.Courses.SetModuleThumbnail(r.Context(), id, rel)
+	if err != nil {
+		s.removeMedia(rel)
+		s.writeCourseError(w, err, "could not save thumbnail")
+		return
+	}
+	if old != nil {
+		s.removeMedia(*old)
+	}
+	m, err := s.Courses.GetModule(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "thumbnail saved but module could not be loaded")
+		return
+	}
+	writeJSON(w, http.StatusOK, m)
+}
+
+func (s *Server) serveModuleThumbnail(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(r, "id")
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid module id")
+		return
+	}
+	rel, err := s.Courses.ModuleThumbnailPath(r.Context(), id)
+	if err != nil || rel == "" {
+		writeError(w, http.StatusNotFound, "no thumbnail")
+		return
+	}
+	http.ServeFile(w, r, filepath.Join(s.Cfg.MediaDir, filepath.FromSlash(path.Clean(rel))))
+}
+
 // serveHLS serves a ready module's stream files (master.m3u8, variant playlists, segments) to admins.
 // It is for checking the output; student playback gets its own signed access later.
 func (s *Server) serveHLS(w http.ResponseWriter, r *http.Request) {
+	// A module can be replaced while keeping the same HLS path. Never let a
+	// browser or proxy reuse the previous playlist or segments.
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate")
+	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("Expires", "0")
 	id, ok := parseID(r, "id")
 	if !ok {
 		writeError(w, http.StatusBadRequest, "invalid module id")
@@ -249,6 +310,30 @@ func (s *Server) serveHLS(w http.ResponseWriter, r *http.Request) {
 	full := filepath.Join(root, filepath.FromSlash(rel))
 	if !strings.HasPrefix(full, root+string(filepath.Separator)) {
 		writeError(w, http.StatusBadRequest, "invalid path")
+		return
+	}
+	// Playlist entries are relative segment URLs. Add the same video version to
+	// each entry so a replacement cannot reuse cached segments with the old
+	// playlist. Segment requests also carry the no-store headers above.
+	if strings.HasSuffix(strings.ToLower(full), ".m3u8") {
+		data, err := os.ReadFile(full)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if version := r.URL.Query().Get("v"); version != "" {
+			encoded := url.QueryEscape(version)
+			lines := strings.Split(string(data), "\n")
+			for i, line := range lines {
+				trimmed := strings.TrimSpace(line)
+				if trimmed != "" && !strings.HasPrefix(trimmed, "#") && !strings.Contains(trimmed, "?") {
+					lines[i] = line + "?v=" + encoded
+				}
+			}
+			data = []byte(strings.Join(lines, "\n"))
+		}
+		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+		_, _ = w.Write(data)
 		return
 	}
 	http.ServeFile(w, r, full)

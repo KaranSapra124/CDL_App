@@ -75,7 +75,11 @@ export function apiGet<T>(path: string): Promise<T> {
  * /api to the Go API). In development the Next.js dev proxy caps request bodies at 10 MB, so set
  * NEXT_PUBLIC_API_UPLOAD_URL=http://localhost:8080 to send files straight to the Go API.
  */
-const UPLOAD_BASE = process.env.NEXT_PUBLIC_API_UPLOAD_URL ?? "";
+const configuredUploadBase = process.env.NEXT_PUBLIC_API_UPLOAD_URL ?? "";
+// Never ship a localhost upload endpoint in a production browser bundle.
+const UPLOAD_BASE = /^https?:\/\/localhost(?::\d+)?$/i.test(configuredUploadBase.replace(/\/$/, ""))
+  ? ""
+  : configuredUploadBase;
 
 /**
  * Uploads one file as multipart form data and reports progress (0 to 1).

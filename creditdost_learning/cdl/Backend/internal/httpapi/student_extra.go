@@ -9,6 +9,31 @@ import (
 	"creditdost/backend/internal/portal"
 )
 
+// studentMockEnroll enrols the signed-in student in a course without a payment. It only exists
+// when MOCK_CHECKOUT=true, and otherwise answers 404 as if the route were absent.
+func (s *Server) studentMockEnroll(w http.ResponseWriter, r *http.Request) {
+	if !s.Cfg.MockCheckout {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	id, ok := parseID(r, "id")
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid course id")
+		return
+	}
+	err := s.Portal.MockEnroll(r.Context(), studentFrom(r).StudentID, id)
+	if errors.Is(err, portal.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "course not found")
+		return
+	}
+	if err != nil {
+		log.Printf("mock enrol: %v", err)
+		writeError(w, http.StatusInternalServerError, "could not enrol")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "enrolled"})
+}
+
 // studentNotices lists emails sent to the signed-in student.
 func (s *Server) studentNotices(w http.ResponseWriter, r *http.Request) {
 	list, err := s.Portal.Notices(r.Context(), studentFrom(r).StudentID)

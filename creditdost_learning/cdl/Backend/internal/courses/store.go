@@ -50,6 +50,7 @@ type Module struct {
 	VideoStatus     string    `json:"videoStatus"`
 	VideoError      *string   `json:"videoError"`
 	VideoSizeBytes  *int64    `json:"videoSizeBytes"`
+	HasThumbnail    bool      `json:"hasThumbnail"`
 	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
@@ -452,12 +453,12 @@ func (s *Store) ThumbnailPath(ctx context.Context, id int64) (string, error) {
 // ---------- Modules ----------
 
 const moduleColumns = `id, course_id, module_number, title, description, duration_seconds,
-	is_free_preview, is_new, video_status, video_error, video_size_bytes, updated_at`
+	is_free_preview, is_new, video_status, video_error, video_size_bytes, thumbnail_path is not null, updated_at`
 
 func scanModule(row pgx.Row, m *Module) error {
 	return row.Scan(&m.ID, &m.CourseID, &m.ModuleNumber, &m.Title, &m.Description,
 		&m.DurationSeconds, &m.IsFreePreview, &m.IsNew, &m.VideoStatus, &m.VideoError,
-		&m.VideoSizeBytes, &m.UpdatedAt)
+		&m.VideoSizeBytes, &m.HasThumbnail, &m.UpdatedAt)
 }
 
 // ListModules returns a course's modules in play order.
@@ -581,16 +582,41 @@ func (s *Store) ReorderModules(ctx context.Context, courseID int64, ids []int64)
 // SetModuleVideo records a newly uploaded original file and returns the previous original path.
 func (s *Store) SetModuleVideo(ctx context.Context, id int64, path string, size int64) (oldPath *string, err error) {
 	err = s.DB.QueryRow(ctx, `
+		with previous as (
+			select video_original_path from modules where id = $1
+		)
 		update modules set
 		  video_status = 'uploaded', video_original_path = $2, video_size_bytes = $3,
 		  hls_path = null, video_error = null, updated_at = now()
 		where id = $1
-		returning (select video_original_path from modules where id = $1)`, id, path, size).
+		returning (select video_original_path from previous)`, id, path, size).
 		Scan(&oldPath)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return oldPath, err
+}
+
+func (s *Store) SetModuleThumbnail(ctx context.Context, id int64, path string) (oldPath *string, err error) {
+	err = s.DB.QueryRow(ctx, `with previous as (select thumbnail_path from modules where id = $1)
+		update modules set thumbnail_path = $2, updated_at = now() where id = $1
+		returning (select thumbnail_path from previous)`, id, path).Scan(&oldPath)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return oldPath, err
+}
+
+func (s *Store) ModuleThumbnailPath(ctx context.Context, id int64) (string, error) {
+	var p *string
+	err := s.DB.QueryRow(ctx, `select thumbnail_path from modules where id = $1`, id).Scan(&p)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil || p == nil {
+		return "", err
+	}
+	return *p, nil
 }
 
 // ModuleCourse returns the course a module belongs to.

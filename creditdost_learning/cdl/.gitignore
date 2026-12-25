@@ -1,0 +1,5 @@
+# Local build and deployment artifacts
+*.tgz
+Frontend/.next/
+Backend/cdl-server-linux-amd64
+StudentApp/build/

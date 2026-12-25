@@ -9,28 +9,53 @@ adjusted to what the Go backend returns today.
 Requires Flutter 3.33+ (uses `DropdownButtonFormField(initialValue:)`, `CardThemeData` and `withValues`).
 
 ```
-cd cdl/StudentApp
-flutter create --platforms=android,ios --project-name credit_dost_student .   # adds android/ and ios/ folders
+# 1. Backend (cdl/Backend): Postgres via docker compose, then the API on :8080
+docker compose up -d postgres
+DATABASE_URL=postgres://creditdost:local_dev_password@localhost:5432/creditdost_learning?sslmode=disable \
+JWT_SECRET=<32+ random bytes> API_ADDR=:8080 MEDIA_DIR=./media go run ./cmd/server
+
+# 2. App (cdl/StudentApp)
 flutter pub get
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080                  # Android emulator -> host API
+flutter run                                                                  # production: https://learning.creditsaar.com/api
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080/api              # Android emulator -> host API
+flutter run --dart-define=API_BASE_URL=http://<PC-LAN-IP>:8080/api           # physical phone on the same Wi-Fi
 ```
+
+The app's base URL ends in `/api`, and every path is relative to it (`/student/me` and so on). The
+backend routes are `/api/student/...`, so the production web server must forward `/api/` to the Go API.
+
+Allow inbound TCP 8080 through the PC firewall for the physical phone. Debug builds allow plain HTTP
+(see `android/app/src/debug/AndroidManifest.xml`).
 
 `flutter create .` only adds the platform folders. It keeps the existing `lib/` and `pubspec.yaml`.
 
-## Screen mapping
+## Screen mapping (current UI: "Credit Saar – Student App Prototype.html")
 
-| Stitch screen | Flutter file | Status |
+The UI is a port of the standalone prototype in this folder. Its flow and styling are the reference.
+
+| Prototype screen | Flutter file | Backend |
 |---|---|---|
-| Login / Sign Up | `lib/screens/login_screen.dart` | Email + password (backend auth). OTP, WhatsApp and Google sign-in removed. |
-| Dashboard & Classes | `lib/screens/classes_screen.dart` | Enrolled courses with progress. Cohort, live class, streak and accelerator tiles removed. |
-| (course page, implied) | `lib/screens/course_screen.dart` | Module list with locked/processing states. |
-| Lesson Video Player | `lib/screens/lesson_screen.dart` | HLS playback with session cookie. AI dub, templates, timestamps removed. |
-| Explore & Plans | `lib/screens/plans_screen.dart` | Individual courses only. Pro-pass bundle, launch offer and EMI removed. |
-| Important Updates | `lib/screens/updates_screen.dart` | Student's emails from `notifications`. Live-class RSVP and knowledge feed removed. |
-| Customer Support | `lib/screens/support_screen.dart` | Tickets list and new-ticket form. WhatsApp, helpline and quick-action hub removed. |
-| Student Profile | `lib/screens/profile_screen.dart` | Identity, stats, sign out. Devices, KYC, offline and AI audio removed. |
-| Transactions & Invoices | not built | Needs a student orders endpoint. Shown as "Coming soon" under Profile. |
-| Settings & Security | not built | Needs password change, sessions and 2FA endpoints. "Coming soon" under Profile. |
+| Welcome | `lib/screens/welcome_screen.dart` | none |
+| Login (mock OTP, any 6 digits) | `lib/screens/login_screen.dart` | mock, TODO WhatsApp OTP |
+| Complete profile (email, password, state, language) | `lib/screens/profile_setup_screen.dart` | `POST /auth/register`, `POST /auth/login`, `PATCH /me` |
+| Class tab (free demo, lessons, unlock bar) | `lib/screens/class_tab.dart` | `GET /catalogue`, `GET /courses/{id}` |
+| Lesson player | `lib/screens/video_screen.dart` | `GET /modules/{id}/hls/index.m3u8`, `PUT /modules/{id}/progress` |
+| Payment tab + checkout sheet | `lib/screens/payment_tab.dart` | mock, no student order endpoint |
+| Case studies + detail | `lib/screens/cases_tab.dart` | mock, no endpoint |
+| Certificate | `lib/screens/certificate_tab.dart` | derived from course progress; download needs a student endpoint |
+| Support (raise, list, reply) | `lib/screens/support_tab.dart` | `GET/POST /tickets`, `GET /tickets/{id}`, `POST /tickets/{id}/messages` |
+| My profile (state, language, photo) | `lib/screens/profile_screen.dart` | `GET/PATCH /me`, `GET/POST/DELETE /me/avatar`, `GET /languages` |
+| Notifications | `lib/screens/sheets.dart` | `GET /notifications` |
+| Sign out | `lib/screens/profile_screen.dart` | `POST /auth/logout` |
+
+Backend routes the app does not use yet (admin side or not built for students): the admin certificate
+PDF, the admin payments and transactions, and student password reset.
+
+App state lives in `lib/core/app_state.dart`. It calls the backend through `lib/core/portal_repository.dart`,
+which sends the bearer token from sign-in (`lib/core/api_client.dart`). Mock content that has no endpoint yet
+(case studies, FAQ, ticket topics) is in `lib/core/mock_data.dart`.
+
+Tests: `flutter test` runs `test/flow_smoke_test.dart`, which walks the whole prototype flow.
 
 ## Backend contract the app expects
 
@@ -54,5 +79,6 @@ Each `TODO(backend)` in `lib/core/portal_repository.dart` marks one of these.
 
 ## Not verified
 
-The Flutter SDK is not installed on the machine where this was written, so the code has not been
-compiled or run. Run `flutter analyze` first and fix any issues it reports.
+Verified on Windows with Flutter and the Android SDK: `flutter analyze` is clean apart from SDK
+deprecation notices, `flutter test` passes, `flutter build web` and `flutter build apk --debug` succeed.
+No Android emulator image is installed on that machine, so the app has not been run on a device.

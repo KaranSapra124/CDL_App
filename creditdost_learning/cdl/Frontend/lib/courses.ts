@@ -43,6 +43,7 @@ export type Module = {
   videoStatus: VideoStatus;
   videoError: string | null;
   videoSizeBytes: number | null;
+  hasThumbnail: boolean;
   updatedAt: string;
 };
 
@@ -150,6 +151,14 @@ export function reorderModules(courseId: number, moduleIds: number[]): Promise<M
 
 export function uploadModuleVideo(moduleId: number, file: File, onProgress?: (f: number) => void): Promise<Module> {
   return apiUpload<Module>(`/admin/modules/${moduleId}/video`, "video", file, onProgress);
+}
+
+export function uploadModuleThumbnail(moduleId: number, file: File, onProgress?: (f: number) => void): Promise<Module> {
+  return apiUpload<Module>(`/admin/modules/${moduleId}/thumbnail`, "thumbnail", file, onProgress);
+}
+
+export function moduleThumbnailUrl(moduleId: number, version: string): string {
+  return `/api/admin/modules/${moduleId}/thumbnail?v=${encodeURIComponent(version)}`;
 }
 
 export function uploadCourseThumbnail(courseId: number, file: File, onProgress?: (f: number) => void): Promise<Course> {

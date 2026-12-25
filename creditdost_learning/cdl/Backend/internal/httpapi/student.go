@@ -232,6 +232,24 @@ func (s *Server) studentStream(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, full)
 }
 
+func (s *Server) studentThumbnail(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(r, "id")
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid lesson id")
+		return
+	}
+	if err := s.Portal.CanWatch(r.Context(), id, studentFrom(r).StudentID); writeStreamError(w, err) {
+		return
+	}
+	rel, err := s.Courses.ModuleThumbnailPath(r.Context(), id)
+	if err != nil || rel == "" {
+		writeError(w, http.StatusNotFound, "no thumbnail")
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	http.ServeFile(w, r, filepath.Join(s.Cfg.MediaDir, filepath.FromSlash(path.Clean(rel))))
+}
+
 // writeStreamError maps access errors to HTTP statuses. It returns true when it wrote a response.
 func writeStreamError(w http.ResponseWriter, err error) bool {
 	switch {
@@ -239,7 +257,7 @@ func writeStreamError(w http.ResponseWriter, err error) bool {
 		return false
 	case errors.Is(err, portal.ErrNotFound):
 		writeError(w, http.StatusNotFound, "lesson not found")
-	case errors.Is(err, portal.ErrLocked):
+	case errors.Is(err, portal.ErrLocked), errors.Is(err, portal.ErrLockedInOrder):
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, portal.ErrNotReady):
 		writeError(w, http.StatusConflict, err.Error())
